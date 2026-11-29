@@ -77,6 +77,7 @@ const PlotterLab = lazy(() => import('./components/plotter/PlotterLab'));
 const EnzymeLab = lazy(() => import('./components/enzymes/EnzymeLab'));
 const GalvanicLab = lazy(() => import('./components/galvanic/GalvanicLab'));
 const RobotLab = lazy(() => import('./components/robotics/RobotLab'));
+const ElectronicsLab = lazy(() => import('./components/electronics/Explorer'));
 const GamesPage = lazy(() => import('./components/games/GamesPage'));
 
 /** labs that share the same page frame: back link, subject line and title */
@@ -85,6 +86,7 @@ const SIMPLE_LABS: Partial<Record<VisualMode, { comp: React.LazyExoticComponent<
   plotter: { comp: PlotterLab, kicker: { ru: 'Математика · лаборатория', en: 'Maths · lab' }, title: { ru: 'Графопостроитель', en: 'Graph plotter' } },
   enzymes: { comp: EnzymeLab, kicker: { ru: 'Биология · конструктор опытов', en: 'Biology · experiment builder' }, title: { ru: 'Ферменты', en: 'Enzymes' } },
   robotics: { comp: RobotLab, kicker: { ru: 'Робототехника · лаборатория', en: 'Robotics · lab' }, title: { ru: 'Робот-конструктор', en: 'Robot lab' } },
+  electronics: { comp: ElectronicsLab, kicker: { ru: 'Робототехника · электроника', en: 'Robotics · electronics' }, title: { ru: 'Детали робота', en: 'Robot parts' } },
   galvanic: { comp: GalvanicLab, kicker: { ru: 'Химия · конструктор опытов', en: 'Chemistry · experiment builder' }, title: { ru: 'Гальванический элемент', en: 'Galvanic cell' } },
 };
 const PageFallback = () => <div className="h-[60vh] rounded-xl bg-muted animate-pulse" />;
@@ -142,7 +144,7 @@ export default function App({ lang, setLang }: AppProps) {
   // the light lab layer re-colours the labs (drawn for the night) only in the white theme
   const [theme] = useTheme();
   // deep links like #/app?lab=chemlab open a section directly (handy for social posts)
-  const LINKABLE: VisualMode[] = ['textbook', 'labs', 'practice', 'course_map', 'progress', 'pro', 'sandbox', 'circuits', 'optics', 'heat', 'chemlab', 'molbuilder', 'genetics', 'ecosystem', 'space3d', 'efield', 'waves', 'titration', 'formulas', 'rating', 'atom', 'kinetics', 'selection', 'photosynthesis', 'classes', 'teacher', 'projectile', 'plotter', 'enzymes', 'galvanic', 'robotics', 'games', 'admin', 'tests'];
+  const LINKABLE: VisualMode[] = ['textbook', 'labs', 'practice', 'course_map', 'progress', 'pro', 'sandbox', 'circuits', 'optics', 'heat', 'chemlab', 'molbuilder', 'genetics', 'ecosystem', 'space3d', 'efield', 'waves', 'titration', 'formulas', 'rating', 'atom', 'kinetics', 'selection', 'photosynthesis', 'classes', 'teacher', 'projectile', 'plotter', 'enzymes', 'galvanic', 'robotics', 'electronics', 'games', 'admin', 'tests'];
   const [currentMode, setCurrentMode] = useState<VisualMode>(() => {
     const lab = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('lab') as VisualMode | null;
     return lab && LINKABLE.includes(lab) ? lab : 'textbook';

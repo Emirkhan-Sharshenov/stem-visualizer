@@ -557,6 +557,29 @@ const BUILDERS: { mode: VisualMode; color: string; subject: { ru: string; en: st
     ),
   },
   {
+    mode: 'electronics',
+    color: '#12A594',
+    subject: { ru: 'Робототехника', en: 'Robotics' },
+    title: { ru: 'Детали робота', en: 'Robot parts' },
+    text: { ru: '29 деталей в 3D по разделам: платы, датчики, моторы, питание, экраны. Найди деталь, собери плату, сравни и спаяй схему на верстаке.', en: '29 parts in 3D by section: boards, sensors, motors, power, screens. Find the part, assemble a board, compare and wire circuits on the bench.' },
+    art: (
+      <svg viewBox="0 0 220 110" className="h-24" aria-hidden>
+        <rect x="40" y="22" width="120" height="70" rx="6" fill="#00838F" />
+        <rect x="70" y="58" width="60" height="14" rx="2" fill="#141518" />
+        <rect x="28" y="34" width="22" height="18" rx="2" fill="#C9CED6" />
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+          <rect key={i} x={62 + i * 9} y="26" width="5" height="5" fill="#0A0B0D" />
+        ))}
+        <path d="M 120 28 C 120 0, 190 0, 190 40" fill="none" stroke="#3E7BFA" strokeWidth="3" />
+        <path d="M 100 28 C 100 -4, 200 -4, 200 60" fill="none" stroke="#E5484D" strokeWidth="3" />
+        <circle cx="190" cy="48" r="9" fill="#FF4646" />
+        <circle cx="190" cy="48" r="16" fill="rgba(255,70,70,0.25)" />
+        <circle cx="64" cy="31" r="7" fill="#12A594" />
+        <text x="64" y="34.5" fontSize="9" textAnchor="middle" fill="#fff" fontWeight="700">1</text>
+      </svg>
+    ),
+  },
+  {
     mode: 'galvanic',
     color: '#30A46C',
     subject: { ru: 'Химия', en: 'Chemistry' },

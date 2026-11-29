@@ -179,6 +179,9 @@ export const Parts3D: React.FC<{ lang: Lang }> = ({ lang }) => {
             </Button>
           ))}
         </div>
+        <Button size="sm" variant="outline" className="text-xs" onPress={() => window.dispatchEvent(new CustomEvent('open-mode', { detail: 'electronics' }))}>
+          {L('Справочник: 29 деталей в 3D →', 'Handbook: 29 parts in 3D →')}
+        </Button>
         <p className="border-t border-line pt-3 text-xs text-ink-2 leading-relaxed">
           {L('Цепочка управления: датчики → Arduino → драйвер → моторы → колёса. Питание идёт от батареи через драйвер; у всех деталей общая «земля» (GND).', 'The control chain: sensors → Arduino → driver → motors → wheels. Power comes from the battery through the driver; every part shares one ground (GND).')}
         </p>

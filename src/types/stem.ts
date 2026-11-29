@@ -34,6 +34,7 @@ export type VisualMode =
   | 'enzymes'
   | 'galvanic'
   | 'robotics'
+  | 'electronics'
   | 'games'
  | 'admin'
  | 'tests'
