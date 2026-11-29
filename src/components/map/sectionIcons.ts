@@ -1,5 +1,5 @@
 import {
-  Activity, Apple, Atom, Baby, Box, Calculator, ChartSpline, Compass, Cylinder, Dices, Divide, Grid3x3, Hash, MoveUpRight, Percent, Pi, Radical, Sigma, Superscript, Triangle, Battery, Beaker, Bone, Boxes, Brain, Bug, Cog, Dna, Droplet, Droplets, Earth, Egg, Eye, Filter, Fish, Flame, FlaskConical, Flower2, Footprints, Fuel, Gauge, Gem, GitBranch, Hand, HeartPulse, Hexagon, Hourglass, Layers, Leaf, Lightbulb, Link, Magnet, Microscope, Mountain, PawPrint, Pickaxe, Pill, Puzzle, Rabbit, Radiation, Radio, Recycle, Rocket, Ruler, Scale, Shapes, Shell, Snail, Snowflake, Sparkles, Sprout, Sun, Syringe, Target, Telescope, TestTubes, Trees, Turtle, Users, Utensils, Waves, Wheat, Wind, Zap,
+  Activity, Apple, Atom, Bot, Baby, Box, Calculator, ChartSpline, Compass, Cylinder, Dices, Divide, Grid3x3, Hash, MoveUpRight, Percent, Pi, Radical, Sigma, Superscript, Triangle, Battery, Beaker, Bone, Boxes, Brain, Bug, Cog, Dna, Droplet, Droplets, Earth, Egg, Eye, Filter, Fish, Flame, FlaskConical, Flower2, Footprints, Fuel, Gauge, Gem, GitBranch, Hand, HeartPulse, Hexagon, Hourglass, Layers, Leaf, Lightbulb, Link, Magnet, Microscope, Mountain, PawPrint, Pickaxe, Pill, Puzzle, Rabbit, Radiation, Radio, Recycle, Rocket, Ruler, Scale, Shapes, Shell, Snail, Snowflake, Sparkles, Sprout, Sun, Syringe, Target, Telescope, TestTubes, Trees, Turtle, Users, Utensils, Waves, Wheat, Wind, Zap,
   type LucideIcon,
 } from 'lucide-react';
 import type { Section } from '../../data/curriculum';
@@ -114,7 +114,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/наука о живом|общую биологию/, Sprout],
 ];
 
-const FALLBACK: Record<string, LucideIcon> = { physics: Atom, chemistry: FlaskConical, biology: Leaf, mathematics: Sigma, astronomy: Telescope };
+const FALLBACK: Record<string, LucideIcon> = { physics: Atom, chemistry: FlaskConical, biology: Leaf, mathematics: Sigma, astronomy: Telescope, robotics: Bot };
 
 export function sectionIcon(s: Section): LucideIcon {
   const title = s.title.ru.toLowerCase();

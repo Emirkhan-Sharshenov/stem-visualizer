@@ -26,6 +26,7 @@ const SUBJECTS: Record<string, { ru: string; en: string; color: string }> = {
   biology: { ru: 'Биология', en: 'Biology', color: '#F5A524' },
   mathematics: { ru: 'Математика', en: 'Maths', color: '#8E4EC6' },
   astronomy: { ru: 'Астрономия', en: 'Astronomy', color: '#4C6FFF' },
+  robotics: { ru: 'Робототехника', en: 'Robotics', color: '#12A594' },
 };
 
 /* ---------- predict, then check ---------- */

@@ -110,6 +110,9 @@ export function buildCatalog(): LabItem[] {
       add(`ge:${s.geom}`, () => ({ key: `ge:${s.geom}`, kind: 'geom', title: MATH_LAB_NAMES[s.geom], subtitle: { ru: 'Живой чертёж', en: 'Live drawing' }, sim: s, is3d: false }), t);
     } else if ('solid' in s) {
       add(`so:${s.solid}`, () => ({ key: `so:${s.solid}`, kind: 'solid', title: MATH_LAB_NAMES[s.solid], subtitle: { ru: '3D-тело', en: '3D solid' }, sim: s, is3d: true }), t);
+    } else if ('robot' in s) {
+      const ROBOT_NAMES = { code: { ru: 'Робот: программа из блоков', en: 'Robot: a program of blocks' }, line: { ru: 'Робот: езда по линии', en: 'Robot: line following' }, range: { ru: 'Робот: дальномер', en: 'Robot: rangefinder' }, py: { ru: 'Робот: код на Python', en: 'Robot: Python code' }, parts: { ru: 'Робот: детали в 3D', en: 'Robot: parts in 3D' }, arm: { ru: 'Рука-манипулятор в 3D', en: 'Robot arm in 3D' } };
+      add(`r:${s.robot}`, () => ({ key: `r:${s.robot}`, kind: 'classic', title: ROBOT_NAMES[s.robot], subtitle: { ru: 'Робот-конструктор', en: 'Robot lab' }, sim: s, is3d: s.robot === 'parts' || s.robot === 'arm' }), t);
     } else {
       const id = 'moment' in s ? s.moment : 'engine' in s ? s.engine : s.lab;
       const title = CLASSIC[id] ?? { ru: t.title.ru, en: t.title.en };

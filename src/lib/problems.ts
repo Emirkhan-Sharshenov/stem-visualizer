@@ -23,7 +23,7 @@ interface Problem {
 
 export interface ProblemGen {
   id: string;
-  subject: 'physics' | 'chemistry' | 'biology' | 'mathematics';
+  subject: 'physics' | 'chemistry' | 'biology' | 'mathematics' | 'robotics';
   grade: number;
   topics: string[];
   title: T2;
@@ -848,6 +848,140 @@ export const PROBLEMS: ProblemGen[] = [
     },
   },
 ];
+
+/* ===== robotics ===== */
+const DEG = t('°', '°');
+const RPM = t('об/мин', 'rpm');
+const rad = (d: number) => (d * Math.PI) / 180;
+PROBLEMS.push(
+  {
+    id: 'robo-polygon', subject: 'robotics', grade: 5, topics: ['r5-loop'], title: t('Угол поворота для многоугольника', 'Turning angle for a polygon'),
+    make: (r) => {
+      const k = pick(r, [3, 4, 5, 6, 8, 9, 10, 12]);
+      const a = 360 / k;
+      return { prompt: t(`Робот должен объехать правильный ${k}-угольник: повторить ${k} раз { вперёд; направо на ? }. На какой угол поворачивать?`, `A robot must drive a regular ${k}-gon: repeat ${k} times { forward; turn right by ? }. What angle should it turn?`), answer: a, unit: DEG, wrong: [180 - a, 180 / k, a * 2], digits: 1, solution: t(`За весь путь робот поворачивается на 360°, поворотов ${k}: 360° / ${k} = ${n(round(a, 1))}°. Это внешний угол многоугольника.`, `Over the whole path the robot turns 360° in ${k} turns: 360° / ${k} = ${round(a, 1)}°, the polygon’s exterior angle.`) };
+    },
+  },
+  {
+    id: 'robo-wheel', subject: 'robotics', grade: 6, topics: ['r6-wheel'], title: t('Путь по оборотам колеса', 'Distance from wheel turns'),
+    make: (r) => {
+      const R = pick(r, [2, 2.5, 3, 3.5, 4, 5]);
+      const N = int(r, 2, 12);
+      const s = round(2 * Math.PI * R * N, 1);
+      return { prompt: t(`Радиус колеса робота ${n(R)} см. Энкодер насчитал ${N} оборотов. Какой путь проехал робот?`, `The robot’s wheel radius is ${R} cm. The encoder counted ${N} turns. How far did the robot go?`), answer: s, unit: U.cm, wrong: [round(Math.PI * R * N, 1), round(2 * R * N, 1), round(Math.PI * R * R * N, 1)], digits: 1, solution: t(`s = 2πr·N = 2·3,14·${n(R)}·${N} ≈ ${n(s)} см`, `s = 2πr·N = 2·3.14·${R}·${N} ≈ ${s} cm`) };
+    },
+  },
+  {
+    id: 'robo-turns', subject: 'robotics', grade: 6, topics: ['r6-wheel'], title: t('Сколько оборотов до цели', 'Turns to the target'),
+    make: (r) => {
+      const R = pick(r, [2, 3, 4, 5]);
+      const s = int(r, 3, 20) * 10;
+      const c = round(2 * Math.PI * R, 2);
+      const N = round(s / (2 * Math.PI * R), 2);
+      return { prompt: t(`Колесо робота радиусом ${R} см. Сколько оборотов оно должно сделать, чтобы робот проехал ${s} см?`, `A robot wheel has a radius of ${R} cm. How many turns must it make for the robot to go ${s} cm?`), answer: N, wrong: [round(s / (Math.PI * R), 2), round(s / R, 2), round(N / 2, 2)], digits: 2, solution: t(`За оборот колесо проходит 2πr ≈ ${n(c)} см; N = ${s} / ${n(c)} ≈ ${n(N)}`, `One turn rolls 2πr ≈ ${c} cm; N = ${s} / ${c} ≈ ${N}`) };
+    },
+  },
+  {
+    id: 'robo-gear', subject: 'robotics', grade: 6, topics: ['r6-gear'], title: t('Редуктор', 'Gearbox'),
+    make: (r) => {
+      const z1 = pick(r, [8, 10, 12, 15, 20]);
+      const k = pick(r, [2, 3, 4, 5]);
+      const z2 = z1 * k;
+      const n1 = pick(r, [1200, 1500, 2400, 3000, 6000]);
+      const n2 = n1 / k;
+      return { prompt: t(`Вал мотора делает ${n1} об/мин. На нём шестерня с ${z1} зубьями, она крутит шестерню с ${z2} зубьями. С какой скоростью вращается выходной вал?`, `A motor shaft turns at ${n1} rpm. Its ${z1}-tooth gear drives a ${z2}-tooth gear. How fast does the output shaft turn?`), answer: n2, unit: RPM, wrong: [n1 * k, n1, n1 - z2], solution: t(`i = z₂ / z₁ = ${z2} / ${z1} = ${k}; n₂ = n₁ / i = ${n1} / ${k} = ${n2} об/мин (зато момент в ${k} раза больше)`, `i = z₂ / z₁ = ${k}; n₂ = n₁ / i = ${n2} rpm (with ${k} times the torque)`) };
+    },
+  },
+  {
+    id: 'robo-spin', subject: 'robotics', grade: 6, topics: ['r6-turn'], title: t('Разворот на месте', 'Spinning on the spot'),
+    make: (r) => {
+      const b = pick(r, [10, 12, 14, 15, 16, 20]);
+      const a = pick(r, [45, 90, 180, 360]);
+      const s = round((Math.PI * b * a) / 360, 1);
+      return { prompt: t(`Расстояние между колёсами робота ${b} см. Он разворачивается на месте на ${a}°. Какой путь проходит каждое колесо?`, `The robot’s wheels are ${b} cm apart. It spins on the spot by ${a}°. How far does each wheel roll?`), answer: s, unit: U.cm, wrong: [round((2 * Math.PI * b * a) / 360, 1), round((b * a) / 360, 1), round(s / 2, 1)], digits: 1, solution: t(`Колёса идут по окружности радиусом b/2: s = π·b·α / 360° = 3,14·${b}·${a} / 360 ≈ ${n(s)} см`, `The wheels follow a circle of radius b/2: s = π·b·α / 360° ≈ ${s} cm`) };
+    },
+  },
+  {
+    id: 'robo-sonar', subject: 'robotics', grade: 7, topics: ['r7-sonar'], title: t('Ультразвуковой дальномер', 'Ultrasonic rangefinder'),
+    make: (r) => {
+      const tm = round(int(r, 3, 60) * 0.1, 1);
+      const s = round((34300 * tm) / 1000 / 2, 1);
+      return { prompt: t(`Эхо ультразвука вернулось через ${n(tm)} мс. Какое расстояние до препятствия? Скорость звука 343 м/с.`, `The ultrasonic echo came back after ${tm} ms. How far is the obstacle? The speed of sound is 343 m/s.`), answer: s, unit: U.cm, wrong: [round(s * 2, 1), round(s / 10, 1), round(s * 10, 1)], digits: 1, solution: t(`s = v·t / 2 = 34 300 см/с · ${n(round(tm / 1000, 4))} с / 2 ≈ ${n(s)} см`, `s = v·t / 2 = 34,300 cm/s · ${round(tm / 1000, 4)} s / 2 ≈ ${s} cm`) };
+    },
+  },
+  {
+    id: 'robo-threshold', subject: 'robotics', grade: 7, topics: ['r7-light'], title: t('Порог датчика линии', 'Line sensor threshold'),
+    make: (r) => {
+      const W = int(r, 70, 98);
+      const B = int(r, 3, 25);
+      const T = (W + B) / 2;
+      return { prompt: t(`Датчик линии на белом показывает ${W}, на чёрной ленте ${B}. Какой порог взять, чтобы различать линию?`, `A line sensor reads ${W} on white and ${B} on the black tape. What threshold separates them?`), answer: T, wrong: [W - B, W + B, 50], digits: 1, solution: t(`Порог — середина: (${W} + ${B}) / 2 = ${n(T)}`, `The threshold is the midpoint: (${W} + ${B}) / 2 = ${T}`) };
+    },
+  },
+  {
+    id: 'robo-pcontrol', subject: 'robotics', grade: 8, topics: ['r8-p', 'r8-pid'], title: t('П-регулятор', 'P controller'),
+    make: (r) => {
+      const kp = pick(r, [0.5, 0.8, 1]);
+      const base = pick(r, [40, 50, 60]);
+      const sL = int(r, 40, 55);
+      const sR = int(r, 58, 75);
+      const e = sL - sR;
+      const u = round(kp * e, 1);
+      const pl = round(base + u, 1);
+      return { prompt: t(`Робот едет по линии с П-регулятором: e = левый − правый датчик, u = Kp·e, левый мотор = база + u. Kp = ${n(kp)}, база ${base} %, датчики: левый ${sL}, правый ${sR}. Какая мощность у левого мотора?`, `A line follower uses a P controller: e = left − right sensor, u = Kp·e, left motor = base + u. Kp = ${kp}, base ${base} %, sensors: left ${sL}, right ${sR}. What is the left motor power?`), answer: pl, unit: U.pct, wrong: [round(base - u, 1), round(base + e, 1), base], digits: 1, solution: t(`e = ${sL} − ${sR} = ${e}; u = ${n(kp)}·(${e}) = ${n(u)}; левый = ${base} + (${n(u)}) = ${n(pl)} % — левое колесо медленнее, робот поворачивает влево, к линии`, `e = ${e}; u = ${u}; left = ${base} + (${u}) = ${pl} %: the left wheel slows and the robot turns left, toward the line`) };
+    },
+  },
+  {
+    id: 'robo-led', subject: 'robotics', grade: 10, topics: ['r10-led'], title: t('Резистор для светодиода', 'An LED resistor'),
+    make: (r) => {
+      const led = pick(r, [{ u: 2, c: t('красного', 'red') }, { u: 2.1, c: t('жёлтого', 'yellow') }, { u: 3, c: t('синего', 'blue') }, { u: 1.8, c: t('инфракрасного', 'infrared') }]);
+      const I = pick(r, [10, 15, 20]);
+      const R = round((5 - led.u) / (I / 1000), 0);
+      return { prompt: t(`Для ${led.c.ru} светодиода (падение ${n(led.u)} В) от вывода 5 В нужен ток ${I} мА. Какой резистор поставить?`, `A ${led.c.en} LED (${led.u} V drop) on a 5 V pin needs ${I} mA. What resistor is needed?`), answer: R, unit: U.Ohm, wrong: [round(5 / (I / 1000), 0), round(led.u / (I / 1000), 0), round((5 - led.u) / I, 2)], solution: t(`R = (U − U_св) / I = (5 − ${n(led.u)}) / ${n(I / 1000)} = ${R} Ом`, `R = (U − U_LED) / I = (5 − ${led.u}) / ${I / 1000} = ${R} Ω`) };
+    },
+  },
+  {
+    id: 'robo-pwm', subject: 'robotics', grade: 10, topics: ['r10-pwm'], title: t('ШИМ', 'PWM'),
+    make: (r) => {
+      const V = pick(r, [5, 6, 7.4, 9, 12]);
+      const v = pick(r, [51, 64, 102, 128, 153, 191, 204]);
+      const avg = round((V * v) / 255, 2);
+      return { prompt: t(`Драйвер мотора питается от ${n(V)} В, программа даёт analogWrite(пин, ${v}). Какое среднее напряжение получает мотор?`, `A motor driver runs from ${V} V and the program calls analogWrite(pin, ${v}). What average voltage does the motor get?`), answer: avg, unit: U.V, wrong: [round((V * v) / 100, 2), round(V - avg, 2), round((5 * v) / 255, 2)], digits: 2, solution: t(`D = ${v} / 255 ≈ ${n(round(v / 255, 3))}; U_ср = D·U ≈ ${n(avg)} В`, `D = ${v} / 255 ≈ ${round(v / 255, 3)}; U_avg = D·U ≈ ${avg} V`) };
+    },
+  },
+  {
+    id: 'robo-adc', subject: 'robotics', grade: 10, topics: ['r10-mcu', 'r7-sensors'], title: t('АЦП', 'ADC'),
+    make: (r) => {
+      const u = round(int(r, 2, 48) * 0.1, 1);
+      const N = Math.round((u / 5) * 1023);
+      return { prompt: t(`На аналоговый вход Arduino (0–5 В, 10 бит) подано ${n(u)} В. Какое число прочитает analogRead?`, `An Arduino analogue input (0–5 V, 10 bits) gets ${u} V. What number does analogRead return?`), answer: N, wrong: [Math.round((u / 5) * 255), Math.round(u * 100), Math.round((u / 3.3) * 1023)], solution: t(`N = U / 5 В · 1023 = ${n(u)} / 5 · 1023 ≈ ${N}`, `N = U / 5 V · 1023 ≈ ${N}`) };
+    },
+  },
+  {
+    id: 'robo-servo', subject: 'robotics', grade: 10, topics: ['r10-servo'], title: t('Сервопривод', 'Servo'),
+    make: (r) => {
+      const tms = pick(r, [1.1, 1.2, 1.25, 1.5, 1.6, 1.75, 1.8, 1.9]);
+      const a = round(180 * (tms - 1), 0);
+      return { prompt: t(`Серво поворачивается на 0° при импульсе 1 мс и на 180° при 2 мс (линейно). На какой угол оно встанет при импульсе ${n(tms)} мс?`, `A servo is at 0° with a 1 ms pulse and 180° with 2 ms (linearly). What angle does a ${tms} ms pulse give?`), answer: a, unit: DEG, wrong: [round(180 * tms, 0), round(90 * tms, 0), round(180 - a, 0)], solution: t(`φ = 180° · (t − 1 мс) / 1 мс = 180 · ${n(round(tms - 1, 2))} = ${a}°`, `φ = 180° · (t − 1 ms) / 1 ms = ${a}°`) };
+    },
+  },
+  {
+    id: 'robo-fk', subject: 'robotics', grade: 11, topics: ['r11-fk', 'r11-dof'], title: t('Прямая кинематика', 'Forward kinematics'),
+    make: (r) => {
+      const l1 = pick(r, [10, 12, 15, 20]);
+      const l2 = pick(r, [8, 10, 12]);
+      const t1 = pick(r, [0, 30, 60, 90]);
+      const t2 = pick(r, [-90, -60, -30, 30, 60, 90]);
+      const x = round(l1 * Math.cos(rad(t1)) + l2 * Math.cos(rad(t1 + t2)), 1);
+      const y = round(l1 * Math.sin(rad(t1)) + l2 * Math.sin(rad(t1 + t2)), 1);
+      const wantX = r() < 0.5;
+      const ans = wantX ? x : y;
+      const f = wantX ? 'cos' : 'sin';
+      const slip = round(wantX ? l1 * Math.cos(rad(t1)) + l2 * Math.cos(rad(t2)) : l1 * Math.sin(rad(t1)) + l2 * Math.sin(rad(t2)), 1);
+      return { prompt: t(`Рука из двух звеньев: l₁ = ${l1} см, l₂ = ${l2} см, θ₁ = ${t1}°, θ₂ = ${t2}° (относительно первого звена). Найди ${wantX ? 'x' : 'y'} схвата.`, `A two-link arm: l₁ = ${l1} cm, l₂ = ${l2} cm, θ₁ = ${t1}°, θ₂ = ${t2}° (relative to the first link). Find the gripper’s ${wantX ? 'x' : 'y'}.`), answer: ans, unit: U.cm, wrong: [slip, wantX ? y : x, l1 + l2], digits: 1, solution: t(`${wantX ? 'x' : 'y'} = l₁·${f} θ₁ + l₂·${f}(θ₁ + θ₂) = ${l1}·${f} ${t1}° + ${l2}·${f} ${t1 + t2}° ≈ ${n(ans)} см`, `${wantX ? 'x' : 'y'} = l₁ ${f} θ₁ + l₂ ${f}(θ₁ + θ₂) = ${l1}·${f} ${t1}° + ${l2}·${f} ${t1 + t2}° ≈ ${ans} cm`) };
+    },
+  },
+);
 
 // procedural problems from the textbook's formulas (src/lib/laws.ts)
 PROBLEMS.push(...LAW_PROBLEMS, ...SUM_LAW_PROBLEMS, ...MATH_PROBLEMS);

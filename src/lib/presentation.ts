@@ -132,14 +132,15 @@ export interface Theme {
   dark: boolean;
 }
 
-const SUBJECT_COLOR: Record<string, string> = { physics: 'E5484D', chemistry: '30A46C', biology: 'F5A524', mathematics: '8E4EC6', astronomy: '4C6FFF' };
-const SUBJECT_SOFT: Record<string, string> = { physics: 'FDECEC', chemistry: 'E7F6EE', biology: 'FEF4E0', mathematics: 'F3ECFA', astronomy: 'E8EDFF' };
+const SUBJECT_COLOR: Record<string, string> = { physics: 'E5484D', chemistry: '30A46C', biology: 'F5A524', mathematics: '8E4EC6', astronomy: '4C6FFF', robotics: '12A594' };
+const SUBJECT_SOFT: Record<string, string> = { physics: 'FDECEC', chemistry: 'E7F6EE', biology: 'FEF4E0', mathematics: 'F3ECFA', astronomy: 'E8EDFF', robotics: 'E3F6F3' };
 const SUBJECT_NAME: Record<string, T2> = {
   physics: { ru: 'Физика', en: 'Physics' },
   chemistry: { ru: 'Химия', en: 'Chemistry' },
   biology: { ru: 'Биология', en: 'Biology' },
   mathematics: { ru: 'Математика', en: 'Mathematics' },
   astronomy: { ru: 'Астрономия', en: 'Astronomy' },
+  robotics: { ru: 'Робототехника', en: 'Robotics' },
 };
 
 export const accentFor = (subject: string) => SUBJECT_COLOR[subject] ?? '2F5BFF';
@@ -157,7 +158,7 @@ const mix = (a: string, b: string, t: number) =>
     .join('')
     .toUpperCase();
 
-const NEON: Record<string, string> = { physics: 'FF4D6D', chemistry: '2EF2A0', biology: 'FFC93C', mathematics: 'B98CFF', astronomy: '8CA3FF' };
+const NEON: Record<string, string> = { physics: 'FF4D6D', chemistry: '2EF2A0', biology: 'FFC93C', mathematics: 'B98CFF', astronomy: '8CA3FF', robotics: '3DF2D0' };
 export const THEME_NAMES: Record<ThemeId, T2> = {
   light: { ru: 'Светлая', en: 'Light' },
   bright: { ru: 'Яркая', en: 'Bright' },

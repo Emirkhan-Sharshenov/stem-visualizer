@@ -16,6 +16,7 @@ const SUBJ_NAME: Record<string, { ru: string; en: string }> = {
   biology: { ru: 'Биология', en: 'Biology' },
   mathematics: { ru: 'Математика', en: 'Maths' },
   astronomy: { ru: 'Астрономия', en: 'Astronomy' },
+  robotics: { ru: 'Робототехника', en: 'Robotics' },
 };
 const ACCENTS = ['#5B4BFF', '#16171A', '#E5484D', '#30A46C', '#8E4EC6', '#F76B15', '#0EA5A4'];
 const TEMPLATES_KEY = 'stem-testgen-templates';

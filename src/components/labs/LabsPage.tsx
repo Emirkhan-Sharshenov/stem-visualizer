@@ -19,6 +19,7 @@ const SUBJECT: Record<string, { ru: string; en: string; color: string }> = {
   biology: { ru: 'Биология', en: 'Biology', color: '#F5A524' },
   mathematics: { ru: 'Математика', en: 'Maths', color: '#8E4EC6' },
   astronomy: { ru: 'Астрономия', en: 'Astronomy', color: '#4C6FFF' },
+  robotics: { ru: 'Робототехника', en: 'Robotics', color: '#12A594' },
 };
 
 /** Live preview: draws a 2D engine frame, animates while hovered */
@@ -530,6 +531,28 @@ const BUILDERS: { mode: VisualMode; color: string; subject: { ru: string; en: st
         <rect x="140" y="55" width="10" height="10" fill="#F5A524" />
         <circle cx="170" cy="45" r="5" fill="#30A46C" />
         <circle cx="185" cy="62" r="5" fill="#30A46C" />
+      </svg>
+    ),
+  },
+  {
+    mode: 'robotics',
+    color: '#12A594',
+    subject: { ru: 'Робототехника', en: 'Robotics' },
+    title: { ru: 'Робот-конструктор', en: 'Robot lab' },
+    text: { ru: 'Программируй робота блоками, учи его ездить по линии с П- и ПД-регулятором и выводи из лабиринта по дальномеру.', en: 'Program a robot with blocks, teach it to follow a line with P and PD control and lead it out of a maze by its rangefinder.' },
+    art: (
+      <svg viewBox="0 0 220 110" className="h-24" aria-hidden>
+        <path d="M 20 85 C 50 85, 60 30, 110 30 S 170 85, 200 85" fill="none" stroke="#EDEDED" strokeWidth="5" strokeLinecap="round" />
+        <g transform="translate(110 30) rotate(8)">
+          <rect x="-18" y="-21" width="14" height="6" rx="2" fill="#1B1E27" />
+          <rect x="-18" y="15" width="14" height="6" rx="2" fill="#1B1E27" />
+          <rect x="-20" y="-16" width="38" height="32" rx="7" fill="#12A594" />
+          <rect x="-14" y="-8" width="14" height="16" rx="2" fill="rgba(8,14,24,0.5)" />
+          <circle cx="20" cy="-5" r="3" fill="#FF4646" />
+          <circle cx="20" cy="5" r="3" fill="#FFB4A8" />
+        </g>
+        <path d="M 150 22 L 205 8 L 205 36 Z" fill="rgba(91,140,255,0.25)" />
+        <rect x="203" y="4" width="6" height="36" rx="2" fill="#C9A46A" />
       </svg>
     ),
   },

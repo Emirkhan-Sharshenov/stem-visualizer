@@ -20,7 +20,7 @@ export const landingCopy = {
       { value: '480+', label: 'тем с живой симуляцией' },
       { value: '60+', label: '3D- и 2D-лабораторий' },
       { value: '5–11', label: 'классы' },
-      { value: 'RU · EN', label: 'кыргызский скоро' },
+      { value: 'RU · КЫ · EN', label: 'три языка интерфейса' },
     ],
     problem: {
       quote: '«Я понимаю определение, но не могу представить, что это значит»',
@@ -86,7 +86,7 @@ export const landingCopy = {
       { value: '480+', label: 'topics with a live simulation' },
       { value: '60+', label: '3D and 2D labs' },
       { value: '5–11', label: 'grades' },
-      { value: 'RU · EN', label: 'Kyrgyz coming soon' },
+      { value: 'RU · KY · EN', label: 'three interface languages' },
     ],
     problem: {
       quote: '“I understand the definition, but I can’t picture what it means”',

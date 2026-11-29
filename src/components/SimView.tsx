@@ -39,6 +39,7 @@ const MathGraph = lazy(() => import('./math/MathGraph'));
 const GeoBoard = lazy(() => import('./math/GeoBoard'));
 const Solid3D = lazy(() => import('./math/Solid3D'));
 const ProjectileLab = lazy(() => import('./projectile/ProjectileLab'));
+const RobotLab = lazy(() => import('./robotics/RobotLab'));
 const ModelLab = lazy(() => import('./lab/ModelLab').then((m) => ({ default: m.ModelLab })));
 
 export interface SimViewProps {
@@ -86,6 +87,7 @@ const SimInner: React.FC<SimViewProps> = ({ sim, title, formula, lang, onLaunchS
   if ('graph' in sim) return <MathGraph key={sim.graph} lang={lang} id={sim.graph} />;
   if ('geom' in sim) return <GeoBoard key={sim.geom} lang={lang} id={sim.geom} />;
   if ('solid' in sim) return <Solid3D key={sim.solid} lang={lang} id={sim.solid} />;
+  if ('robot' in sim) return <RobotLab key={sim.robot} lang={lang} tab={sim.robot} />;
   switch (sim.moment) {
     case 'moment_circuit': return <MomentCircuit lang={lang} />;
     case 'moment_chemical_bond': return <MomentChemicalBond lang={lang} />;

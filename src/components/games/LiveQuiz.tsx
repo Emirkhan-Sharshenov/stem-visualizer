@@ -210,7 +210,7 @@ const Host: React.FC<{ lang: Lang; onExit: () => void }> = ({ lang, onExit }) =>
     return (
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap gap-2">
-          {(['physics', 'chemistry', 'biology', 'mathematics', 'astronomy'] as StemCategory[]).map((s) => (
+          {(['physics', 'chemistry', 'biology', 'mathematics', 'astronomy', 'robotics'] as StemCategory[]).map((s) => (
             <button key={s} onClick={() => (setSubject(s), setSectionId(null))} className={`h-9 px-3.5 rounded-full border text-sm cursor-pointer ${subject === s ? 'bg-ink border-ink' : 'border-line text-ink hover:bg-muted'}`} style={subject === s ? { color: '#fff', background: '#16171A' } : undefined}>
               {{ physics: L('Физика', 'Physics'), chemistry: L('Химия', 'Chemistry'), biology: L('Биология', 'Biology'), mathematics: L('Математика', 'Maths'), astronomy: L('Астрономия', 'Astronomy') }[s as 'physics']}
             </button>

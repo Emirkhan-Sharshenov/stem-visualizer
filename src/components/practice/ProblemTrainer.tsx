@@ -11,7 +11,7 @@ import { TOPICS } from '../../data/curriculum';
 import { gradeName } from '../../data/curriculum/index';
 
 type Lang = 'ru' | 'en';
-const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF' };
+const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF', robotics: '#12A594' };
 const NAME: Record<string, { ru: string; en: string }> = {
   all: { ru: 'Все', en: 'All' },
   physics: { ru: 'Физика', en: 'Physics' },
@@ -19,6 +19,7 @@ const NAME: Record<string, { ru: string; en: string }> = {
   biology: { ru: 'Биология', en: 'Biology' },
   mathematics: { ru: 'Математика', en: 'Maths' },
   astronomy: { ru: 'Астрономия', en: 'Astronomy' },
+  robotics: { ru: 'Робототехника', en: 'Robotics' },
 };
 
 /** endless run of generated problems: answer, see the worked solution, next */

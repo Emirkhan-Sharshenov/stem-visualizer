@@ -1,5 +1,5 @@
 import {
-  Apple, Atom, BatteryCharging, Beaker, Bird, Bone, Box, Brain, Bug, Calculator, ChartLine, ChartSpline, Circle, Cog, Compass, Cylinder, Dices, Divide, Dna, Droplets, Ear, Egg, Eye, FlaskConical, Flame, Flower2,
+  Apple, Atom, BatteryCharging, Bot, Beaker, Bird, Bone, Box, Brain, Bug, Calculator, ChartLine, ChartSpline, Circle, Cog, Compass, Cylinder, Dices, Divide, Dna, Droplets, Ear, Egg, Eye, FlaskConical, Flame, Flower2,
   Footprints, Gauge, Gem, Hash, HeartPulse, Hexagon, Leaf, Lightbulb, Magnet, Microscope, MoveUpRight, Orbit, PawPrint, Percent, Pi, Pill, Radiation, Radical, Rocket, Ruler, Shield, Sigma, Snowflake, Sparkles,
   Sprout, Square, Sun, Superscript, Telescope, TestTubes, Thermometer, Timer, Trees, Triangle, Users, Volume2, Waves, Weight, Wind, Zap, Fish, Grid3x3, type LucideIcon,
 } from 'lucide-react';
@@ -7,7 +7,7 @@ import {
 /* A picture for a slide, chosen from its words. The first rule that matches wins, so narrow words go first. */
 
 export const SLIDE_ICONS = {
-  Apple, Atom, BatteryCharging, Beaker, Bird, Bone, Box, Brain, Bug, Calculator, ChartLine, ChartSpline, Circle, Cog, Compass, Cylinder, Dices, Divide, Dna, Droplets, Ear, Egg, Eye, FlaskConical, Flame, Flower2,
+  Apple, Atom, BatteryCharging, Bot, Beaker, Bird, Bone, Box, Brain, Bug, Calculator, ChartLine, ChartSpline, Circle, Cog, Compass, Cylinder, Dices, Divide, Dna, Droplets, Ear, Egg, Eye, FlaskConical, Flame, Flower2,
   Footprints, Gauge, Gem, Hash, HeartPulse, Hexagon, Leaf, Lightbulb, Magnet, Microscope, MoveUpRight, Orbit, PawPrint, Percent, Pi, Pill, Radiation, Radical, Rocket, Ruler, Shield, Sigma, Snowflake, Sparkles,
   Sprout, Square, Sun, Superscript, Telescope, TestTubes, Thermometer, Timer, Trees, Triangle, Users, Volume2, Waves, Weight, Wind, Zap, Fish, Grid3x3,
 } satisfies Record<string, LucideIcon>;
@@ -100,9 +100,10 @@ const BY_SUBJECT: Record<string, Rule[][]> = {
   physics: [PHYS, CHEM, MATH, BIO],
   mathematics: [MATH, PHYS, CHEM, BIO],
   astronomy: [PHYS, MATH, CHEM, BIO],
+  robotics: [PHYS, MATH, CHEM, BIO],
 };
 
-const FALLBACK: Record<string, IconName> = { physics: 'Atom', chemistry: 'FlaskConical', biology: 'Leaf', mathematics: 'Sigma', astronomy: 'Telescope' };
+const FALLBACK: Record<string, IconName> = { physics: 'Atom', chemistry: 'FlaskConical', biology: 'Leaf', mathematics: 'Sigma', astronomy: 'Telescope', robotics: 'Bot' };
 
 /** the first text that matches a rule decides; e.g. a point's title, then its text, then the topic's title */
 export function iconFor(texts: string[], subject: string): IconName {

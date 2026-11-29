@@ -9,7 +9,7 @@ import { ProGate } from '../pro/ProPage';
 
 type Lang = 'ru' | 'en';
 type T2 = { ru: string; en: string };
-const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF' };
+const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF', robotics: '#12A594' };
 
 interface Step {
   topic: Topic;

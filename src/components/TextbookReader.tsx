@@ -29,6 +29,7 @@ const SUBJECT_META: Record<StemCategory, { dot: string; label: { ru: string; en:
   biology: { dot: 'bg-biology', label: { ru: 'Биология', en: 'Biology' } },
   mathematics: { dot: 'bg-math', label: { ru: 'Математика', en: 'Math' } },
   astronomy: { dot: 'bg-astro', label: { ru: 'Астрономия', en: 'Astronomy' } },
+  robotics: { dot: 'bg-robo', label: { ru: 'Робототехника', en: 'Robotics' } },
 };
 
 const LABS_3D: { mode: VisualMode; subject: StemCategory; tex: string; title: { ru: string; en: string }; text: { ru: string; en: string } }[] = [

@@ -63,13 +63,17 @@ function translateEl(el: Element) {
     }
   }
 }
+const SKIP = 'script,style,textarea,[contenteditable="true"],[data-no-ky]';
 function walk(root: Node) {
   if (root.nodeType === 3) return translateText(root as Text);
   if (root.nodeType !== 1) return;
   const el = root as Element;
-  if (el.closest('script,style,textarea,[contenteditable="true"],[data-no-ky]')) return;
+  if (el.closest(SKIP)) return;
   translateEl(el);
-  const it = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  // code, editors and anything marked data-no-ky keep their text, with everything inside them
+  const it = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode: (n) => (n.nodeType === 1 && (n as Element).matches(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+  });
   for (let n = it.nextNode(); n; n = it.nextNode()) {
     if (n.nodeType === 3) translateText(n as Text);
     else translateEl(n as Element);
@@ -117,7 +121,9 @@ export function setKyrgyz(on: boolean) {
       if (busy) return;
       busy = true;
       for (const m of ms) {
-        if (m.type === 'characterData') translateText(m.target as Text);
+        if (m.type === 'characterData') {
+          if (!(m.target as Text).parentElement?.closest(SKIP)) translateText(m.target as Text);
+        }
         else if (m.type === 'attributes') translateEl(m.target as Element);
         else m.addedNodes.forEach(walk);
       }

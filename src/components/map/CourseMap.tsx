@@ -12,7 +12,7 @@ import { gradeName } from '../../data/curriculum/index';
    Finished sections are filled in, the first unfinished one is "you are here". */
 
 type Lang = 'ru' | 'en';
-const SUBJ: StemCategory[] = ['physics', 'chemistry', 'biology', 'mathematics', 'astronomy'];
+const SUBJ: StemCategory[] = ['physics', 'chemistry', 'biology', 'mathematics', 'astronomy', 'robotics'];
 const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF' };
 const SOFT: Record<string, string> = { physics: '#FDECEC', chemistry: '#E7F6EE', biology: '#FEF4E0', mathematics: '#F3ECFA', astronomy: '#E8EDFF' };
 const NAME: Record<string, { ru: string; en: string }> = {

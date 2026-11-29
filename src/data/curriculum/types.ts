@@ -26,7 +26,8 @@ export type SimRef =
   | { table: TableMode } // interactive periodic table
   | { graph: GraphId } // interactive function graph with sliders
   | { geom: GeomId } // interactive geometry drawing with draggable points
-  | { solid: SolidId }; // 3D solid with its volume and surface formulas
+  | { solid: SolidId } // 3D solid with its volume and surface formulas
+  | { robot: 'code' | 'line' | 'range' | 'py' | 'parts' | 'arm' }; // the robot lab, opened on one of its tabs
 
 export interface Point {
   title: L;

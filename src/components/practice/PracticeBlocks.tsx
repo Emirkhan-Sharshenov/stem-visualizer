@@ -10,13 +10,14 @@ import type { StemCategory } from '../../types/stem';
 import { gradeName } from '../../data/curriculum/index';
 
 type Lang = 'ru' | 'en';
-const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF' };
+const COLOR: Record<string, string> = { physics: '#E5484D', chemistry: '#30A46C', biology: '#F5A524', mathematics: '#8E4EC6', astronomy: '#4C6FFF', robotics: '#12A594' };
 const NAME: Record<string, { ru: string; en: string }> = {
   physics: { ru: 'Физика', en: 'Physics' },
   chemistry: { ru: 'Химия', en: 'Chemistry' },
   biology: { ru: 'Биология', en: 'Biology' },
   mathematics: { ru: 'Математика', en: 'Maths' },
   astronomy: { ru: 'Астрономия', en: 'Astronomy' },
+  robotics: { ru: 'Робототехника', en: 'Robotics' },
 };
 
 const chipCls = (active: boolean) => `h-9 px-3.5 rounded-full text-sm border cursor-pointer transition-colors ${active ? 'border-transparent' : 'bg-surface border-line text-ink-2 hover:text-ink'}`;
