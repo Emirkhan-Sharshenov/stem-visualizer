@@ -17,7 +17,8 @@ type Expr =
   | { k: 'un'; op: string; a: Expr; line: number }
   | { k: 'call'; f: string; args: Expr[]; line: number }
   | { k: 'list'; items: Expr[] }
-  | { k: 'idx'; a: Expr; i: Expr; line: number };
+  | { k: 'idx'; a: Expr; i: Expr; line: number }
+  | { k: 'cond'; cond: Expr; a: Expr; b: Expr; line: number };
 
 type Stmt =
   | { k: 'expr'; e: Expr; line: number }
@@ -219,7 +220,18 @@ function parse(toks: Tok[]): Stmt[] {
   };
 
   // precedence climbing
-  const expr = (): Expr => or();
+  // a conditional expression: a if cond else b
+  const expr = (): Expr => {
+    const a = or();
+    if (isKw('if')) {
+      const line = next().line;
+      const cond = or();
+      if (!isKw('else')) throw new PyError(M('После «… if условие» нужно «else …»', 'After “… if condition” an “else …” is needed'), line);
+      next();
+      return { k: 'cond', cond, a, b: expr(), line };
+    }
+    return a;
+  };
   const or = (): Expr => {
     let a = and();
     while (isKw('or')) {
@@ -364,6 +376,8 @@ export interface Host {
   fns: Record<string, (args: Val[], line: number) => Val>;
   /** commands that take time; the interpreter yields them to the host */
   acts: Set<string>;
+  /** names defined before the program starts (HIGH, LOW, A0 …) */
+  consts?: Record<string, Val>;
 }
 
 const BUDGET = 300; // statements per controller tick
@@ -378,7 +392,7 @@ export const fmtVal = show;
 
 export function* run(prog: Stmt[], host: Host, lang: Lang): Generator<Yield, void, void> {
   LANG = lang;
-  const globals = new Map<string, Val>();
+  const globals = new Map<string, Val>(Object.entries(host.consts ?? {}));
   let steps = 0;
   let calls = 0;
   const num = (v: Val, line: number): number => {
@@ -450,6 +464,8 @@ export function* run(prog: Stmt[], host: Host, lang: Lang): Generator<Yield, voi
         if (k < 0 || k >= a.length || !Number.isInteger(k)) throw new PyError(M(`Индекс ${i} за пределами списка`, `Index ${i} is out of range`), e.line);
         return a[k];
       }
+      case 'cond':
+        return truthy(yield* ev(e.cond, scope)) ? yield* ev(e.a, scope) : yield* ev(e.b, scope);
       case 'un': {
         const a = yield* ev(e.a, scope);
         if (e.op === 'not') return !truthy(a);

@@ -561,7 +561,7 @@ const BUILDERS: { mode: VisualMode; color: string; subject: { ru: string; en: st
     color: '#12A594',
     subject: { ru: 'Робототехника', en: 'Robotics' },
     title: { ru: 'Детали робота', en: 'Robot parts' },
-    text: { ru: '29 деталей в 3D по разделам: платы, датчики, моторы, питание, экраны. Найди деталь, собери плату, сравни и спаяй схему на верстаке.', en: '29 parts in 3D by section: boards, sensors, motors, power, screens. Find the part, assemble a board, compare and wire circuits on the bench.' },
+    text: { ru: '29 деталей в 3D по разделам, подробный гайд, верстак: собери схему и запрограммируй её на Python, и игра «Робо-мастерская» — собери устройство по заказу в бюджет.', en: '29 parts in 3D by section, a step-by-step guide, a workbench to wire circuits and program them in Python, and the Robot workshop game: build a device to order within budget.' },
     art: (
       <svg viewBox="0 0 220 110" className="h-24" aria-hidden>
         <rect x="40" y="22" width="120" height="70" rx="6" fill="#00838F" />

@@ -1,6 +1,6 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
-import { BookOpen, Cable, ChevronLeft, ChevronRight, Cpu, Gauge, Lightbulb, Radar, Table2, Zap } from 'lucide-react';
+import { BookOpen, Cable, ChevronLeft, ChevronRight, Cpu, Gamepad2, Gauge, GraduationCap, Lightbulb, Radar, Table2, Zap } from 'lucide-react';
 import { progress } from '../../lib/progress';
 import { BoardViewer, ViewMode } from './BoardViewer';
 import { Lesson } from './Lesson';
@@ -8,9 +8,11 @@ import { CATS, ITEMS, LEVELS, tx, unit } from './data';
 import type { Cat, Item } from './types';
 
 const Workbench = lazy(() => import('./Workbench'));
+const Game = lazy(() => import('./Game'));
+const Guide = lazy(() => import('./Guide'));
 
 type Lang = 'ru' | 'en';
-type Tab = 'lesson' | 'bench' | 'compare';
+type Tab = 'guide' | 'lesson' | 'bench' | 'game' | 'compare';
 
 const CAT_ICON: Record<Cat, React.ReactNode> = {
   boards: <Cpu className="w-4 h-4" />,
@@ -41,6 +43,7 @@ export const Explorer: React.FC<{ lang: Lang }> = ({ lang }) => {
   const item = ITEMS.find((i) => i.id === id)!;
   const [cat, setCat] = useState<Cat>(item.cat);
   const [tab, setTab] = useState<Tab>('lesson');
+  const tabsRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<ViewMode>('view');
   const [part, setPart] = useState<number | null>(null);
   const inCat = useMemo(() => ITEMS.filter((i) => i.cat === cat), [cat]);
@@ -67,6 +70,33 @@ export const Explorer: React.FC<{ lang: Lang }> = ({ lang }) => {
 
   return (
     <div className="flex flex-col gap-5">
+      {/* the four ways in */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        {(
+          [
+            ['guide', <GraduationCap key="i" className="w-5 h-5" />, L('Гайд', 'Guide'), L('10 глав: от тока до робота', '10 chapters: from current to a robot')],
+            ['lesson', <Cpu key="i" className="w-5 h-5" />, L('Детали в 3D', 'Parts in 3D'), L('29 деталей, викторина и сборка', '29 parts, a quiz and assembly')],
+            ['bench', <Cable key="i" className="w-5 h-5" />, L('Верстак', 'Workbench'), L('9 миссий и свободная сборка', '9 missions and free build')],
+            ['game', <Gamepad2 key="i" className="w-5 h-5" />, L('Робо-мастерская', 'Robot workshop'), L('игра: заказы и бюджет', 'a game: orders and budgets')],
+          ] as [Tab, React.ReactNode, string, string][]
+        ).map(([k, icon, title, sub]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => {
+              setTab(k);
+              if (k !== 'lesson') window.setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+            }}
+            className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${tab === k ? 'border-[#12A594] bg-[#12A594]/10' : 'border-line bg-surface hover:bg-muted'}`}
+          >
+            <span className="text-[#12A594] shrink-0">{icon}</span>
+            <span className="min-w-0">
+              <span className="block text-[14px] font-medium text-ink">{title}</span>
+              <span className="block text-[11.5px] text-ink-3 truncate">{sub}</span>
+            </span>
+          </button>
+        ))}
+      </div>
       {/* categories */}
       <div className="flex flex-wrap gap-1.5">
         {CATS.map((c) => {
@@ -150,11 +180,13 @@ export const Explorer: React.FC<{ lang: Lang }> = ({ lang }) => {
       </div>
 
       {/* lesson, bench, comparison */}
-      <div className="flex p-1 rounded-lg bg-muted border border-line self-start flex-wrap">
+      <div ref={tabsRef} className="flex p-1 rounded-lg bg-muted border border-line self-start flex-wrap scroll-mt-20">
         {(
           [
+            ['guide', <GraduationCap key="i" className="w-4 h-4" />, L('Гайд', 'Guide')],
             ['lesson', <BookOpen key="i" className="w-4 h-4" />, L('Урок', 'Lesson')],
             ['bench', <Cable key="i" className="w-4 h-4" />, L('Верстак', 'Workbench')],
+            ['game', <Gamepad2 key="i" className="w-4 h-4" />, L('Игра', 'Game')],
             ['compare', <Table2 key="i" className="w-4 h-4" />, L('Сравнение', 'Compare')],
           ] as [Tab, React.ReactNode, string][]
         ).map(([k, icon, label]) => (
@@ -165,9 +197,19 @@ export const Explorer: React.FC<{ lang: Lang }> = ({ lang }) => {
       </div>
 
       {tab === 'lesson' && <Lesson item={item} lang={lang} parts={parts} part={part} setPart={(n) => (setMode('view'), setPart(n))} />}
-      {tab === 'bench' && (
+      {(tab === 'bench' || tab === 'game' || tab === 'guide') && (
         <Suspense fallback={<div className="h-[500px] rounded-xl border border-line bg-surface animate-pulse" />}>
-          <Workbench lang={lang} />
+          {tab === 'bench' && <Workbench lang={lang} />}
+          {tab === 'game' && <Game lang={lang} />}
+          {tab === 'guide' && (
+            <Guide
+              lang={lang}
+              go={(k) => {
+                setTab(k);
+                window.setTimeout(() => tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+              }}
+            />
+          )}
         </Suspense>
       )}
       {tab === 'compare' && (
