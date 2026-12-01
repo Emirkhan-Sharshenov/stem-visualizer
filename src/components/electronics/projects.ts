@@ -9,18 +9,20 @@ export interface Project {
   wires: Wire[];
   code: string;
   custom: boolean;
+  /** a breadboard on the bench */
+  bb?: boolean;
 }
-type Packed = { v: 1; b: BenchBoardId; c: [CompType, number, number][]; w: [string, string][]; p: string; u: 0 | 1 };
+type Packed = { v: 1; b: BenchBoardId; c: [CompType, number, number][]; w: [string, string][]; p: string; u: 0 | 1; d?: 1 };
 
 const pack = (pr: Project): Packed => {
   const idx = new Map(pr.comps.map((c, i) => [c.id, `c${i}`]));
-  const end = (e: string) => (e.startsWith('B:') ? e : `${idx.get(e.split(':')[0])}:${e.split(':')[1]}`);
-  return { v: 1, b: pr.board, c: pr.comps.map((c) => [c.type, Math.round(c.x), Math.round(c.y)]), w: pr.wires.map((w) => [end(w.a), end(w.b)]), p: pr.code, u: pr.custom ? 1 : 0 };
+  const end = (e: string) => (e.startsWith('B:') || e.startsWith('BB:') ? e : `${idx.get(e.split(':')[0])}:${e.split(':')[1]}`);
+  return { v: 1, b: pr.board, c: pr.comps.map((c) => [c.type, Math.round(c.x), Math.round(c.y)]), w: pr.wires.map((w) => [end(w.a), end(w.b)]), p: pr.code, u: pr.custom ? 1 : 0, ...(pr.bb ? { d: 1 as const } : {}) };
 };
 const unpack = (k: Packed): Project => {
   const comps: Comp[] = k.c.map(([type, x, y], i) => ({ id: `${type}s${i}`, type, x, y }));
-  const end = (e: string) => (e.startsWith('B:') ? e : `${comps[Number(e.split(':')[0].slice(1))]?.id}:${e.split(':')[1]}`);
-  return { board: k.b, comps, wires: k.w.map(([a, b]) => ({ a: end(a), b: end(b) })).filter((w) => !w.a.startsWith('undefined') && !w.b.startsWith('undefined')), code: k.p, custom: !!k.u };
+  const end = (e: string) => (e.startsWith('B:') || e.startsWith('BB:') ? e : `${comps[Number(e.split(':')[0].slice(1))]?.id}:${e.split(':')[1]}`);
+  return { bb: !!k.d, board: k.b, comps, wires: k.w.map(([a, b]) => ({ a: end(a), b: end(b) })).filter((w) => !w.a.startsWith('undefined') && !w.b.startsWith('undefined')), code: k.p, custom: !!k.u };
 };
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

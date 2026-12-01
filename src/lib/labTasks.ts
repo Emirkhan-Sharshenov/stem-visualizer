@@ -50,6 +50,7 @@ const PY: [string, T2][] = [
   ['wall', t('Стоп у стены', 'Stop at the wall')],
   ['line', t('По линии', 'Line')],
   ['maze', t('Лабиринт', 'Maze')],
+  ['sumo', t('Робо-сумо', 'Robot sumo')],
 ];
 
 export const LAB_TASKS: LabTask[] = [

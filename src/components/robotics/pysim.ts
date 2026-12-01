@@ -2,7 +2,7 @@
 // Kept free of React so the example programs can be checked headless.
 
 import { compile, fmtVal, PyError, run, Val, Yield } from './py';
-import { clampPower, hitsWall, lightAt, makeRobot, nearestAround, onRobot, RANGE_MAX, rangeAt, Robot, ROOMS, Seg, stepRobot, Track, TRACKS, Vec } from './robot';
+import { bodyCorners, clampPower, hitsWall, lightAt, makeRobot, nearestAround, onRobot, RANGE_MAX, rangeAt, Robot, ROOMS, Seg, stepRobot, Track, TRACKS, Vec } from './robot';
 
 type T2 = { ru: string; en: string };
 export const PY_DT = 1 / 240;
@@ -28,6 +28,8 @@ export interface World {
   exit?: { x: number; y: number; r: number };
   /** stop this far from the wall ahead, cm */
   stopAt?: number;
+  /** a sumo ring: a dark disc with a white edge and a rival robot on it */
+  sumo?: { x: number; y: number; r: number };
   cone: number;
   starter: string;
   example: string;
@@ -170,6 +172,47 @@ while True:
 `,
   },
   {
+    id: 'sumo',
+    name: { ru: 'Робо-сумо', en: 'Robot sumo' },
+    goal: {
+      ru: 'Вытолкни робота-соперника с ринга и сам не выпади. Ринг чёрный, край белый: light() > 50 — ты на краю. sonar() видит соперника впереди. Соперник ищет тебя, крутясь на месте, и атакует, когда увидит.',
+      en: 'Push the rival robot out of the ring without falling out yourself. The ring is black with a white edge: light() > 50 means you are on the edge. sonar() sees the rival ahead. The rival spins looking for you and attacks once it sees you.',
+    },
+    start: { x: 85, y: 75, th: 0 },
+    walls: [],
+    sumo: { x: 120, y: 75, r: 62 },
+    cone: 0.3,
+    starter: `# Ищем соперника и толкаем
+while True:
+    if light() > 50:          # белый край под нами — назад и развернуться
+        motors(-60, -60)
+        wait(0.3)
+        right(120)
+    elif sonar() < 60:        # соперник впереди — полный вперёд
+        motors(90, 90)
+    else:
+        motors(30, -30)       # крутимся и ищем
+`,
+    example: `# Атака на полной мощности, защита от края и память о том, где соперник был виден
+turn = 1                  # куда крутиться при поиске: 1 — вправо, -1 — влево
+while True:
+    if light() > 50:          # край ринга
+        motors(-80, -80)
+        wait(0.35)
+        right(150, 80)
+    elif sonar() < 90:        # соперник прямо — толкаем
+        motors(100, 100)
+    elif sonar_left() < 60:   # слева — запоминаем и поворачиваем туда
+        turn = -1
+        motors(-55, 55)
+    elif sonar_right() < 60:
+        turn = 1
+        motors(55, -55)
+    else:
+        motors(45 * turn, -45 * turn)
+`,
+  },
+  {
     id: 'free',
     name: { ru: 'Песочница', en: 'Sandbox' },
     goal: { ru: 'Свободное поле: рисуй узоры следом робота. Попробуй спираль, цветок из квадратов или свою функцию def.', en: 'An open field: draw patterns with the robot’s trail. Try a spiral, a flower of squares or your own def function.' },
@@ -214,6 +257,10 @@ export class PySim {
   offFor = 0;
   restFor = 0;
   hd: number;
+  /** the rival in the sumo ring */
+  foe: Robot | null = null;
+  private foeTurn = 1;
+  private foePow = 60;
   private gen: Generator<Yield, void, void> | null = null;
   private pending: Pending | null = null;
   private ctrl = 0;
@@ -221,18 +268,30 @@ export class PySim {
   private free = false;
   private lang: 'ru' | 'en';
 
-  constructor(w: World, src: string | null, lang: 'ru' | 'en') {
+  /** step debugger, as on the workbench: the world stands still while waiting for the next step */
+  debug = false;
+  waitStep = false;
+  vars: [string, string][] = [];
+  constructor(w: World, src: string | null, lang: 'ru' | 'en', debug = false) {
+    this.debug = debug;
     this.w = w;
     this.lang = lang;
     this.r = makeRobot(w.start.x, w.start.y, w.start.th);
     this.hd = w.start.th;
+    if (w.sumo) {
+      // the rival starts somewhere on the far half of the ring, turned any way
+      const an = (Math.random() - 0.5) * 2.2;
+      this.foe = makeRobot(w.sumo.x + Math.cos(an) * 34, w.sumo.y + Math.sin(an) * 34, Math.random() * Math.PI * 2);
+      this.foeTurn = Math.random() < 0.5 ? 1 : -1;
+      this.foePow = 55 + Math.random() * 20;
+    }
     if (src === null) {
       this.status = 'stopped';
       return;
     }
     try {
       const prog = compile(src, lang);
-      this.gen = run(prog, this.host(), lang);
+      this.gen = run(prog, this.host(), lang, debug);
     } catch (e) {
       this.fail(e);
     }
@@ -253,10 +312,87 @@ export class PySim {
     return [onRobot(this.r, 8, -2), onRobot(this.r, 8, 2)];
   }
   light(p: Vec) {
+    const g = this.w.sumo;
+    if (g) return Math.round((Math.hypot(p.x - g.x, p.y - g.y) > g.r - 5 ? 92 : 10) + (Math.random() - 0.5) * 2);
     return this.w.track ? Math.round(lightAt(this.w.track, p) + (Math.random() - 0.5) * 2) : 92;
   }
   range(side: 'front' | 'right' | 'left') {
-    return Math.round(rangeAt(this.r, side, this.w.walls, this.w.cone).d * 10) / 10;
+    const f = this.foe;
+    if (f) {
+      // pressed against the rival, the sensor's own front is already inside its body: it reads a couple of centimetres
+      const off = side === 'front' ? 0 : side === 'right' ? Math.PI / 2 : -Math.PI / 2;
+      const d = Math.hypot(f.x - this.r.x, f.y - this.r.y);
+      let da = Math.atan2(f.y - this.r.y, f.x - this.r.x) - this.r.th - off;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      if (d < 21 && Math.abs(da) < 0.45) return Math.round(Math.max(1, d - 16) * 10) / 10 + 1;
+    }
+    return Math.round(rangeAt(this.r, side, this.obstacles(), this.w.cone).d * 10) / 10;
+  }
+  /** what a rangefinder can see: the walls, or the rival's body in the sumo ring */
+  obstacles(): Seg[] {
+    if (!this.foe) return this.w.walls;
+    const c = bodyCorners(this.foe);
+    return c.map((p, i) => [p, c[(i + 1) % 4]] as Seg);
+  }
+  /** the rival: waits a second (the start signal), spins to find the robot, charges, and keeps off the edge */
+  private foeBrain() {
+    const f = this.foe!;
+    const g = this.w.sumo!;
+    if (this.t < 1) return;
+    const dx = this.r.x - f.x;
+    const dy = this.r.y - f.y;
+    let da = Math.atan2(dy, dx) - f.th;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    const ahead = onRobot(f, 12, 0);
+    const touching = Math.hypot(dx, dy) < 18;
+    if (!touching && Math.hypot(ahead.x - g.x, ahead.y - g.y) > g.r - 4) {
+      f.pl = -45;
+      f.pr = -20;
+    } else if (touching && Math.abs(da) < 0.45) {
+      f.pl = f.pr = this.foePow; // locked: shove straight ahead
+    } else if (Math.abs(da) < 0.3 && Math.hypot(dx, dy) < 110) {
+      f.pl = this.foePow + da * 30;
+      f.pr = this.foePow - da * 30;
+    } else {
+      f.pl = 32 * this.foeTurn;
+      f.pr = -32 * this.foeTurn;
+    }
+  }
+  /** two bodies in contact: a robot whose front faces the other pushes it along its own heading; the pair moves by
+   *  the sum of the pushes (so the stronger one wins and two equal ones stall), and the bodies never overlap */
+  private shove(ax: number, ay: number, bx: number, by: number) {
+    const a = this.r;
+    const b = this.foe!;
+    const minD = 15.5;
+    const d = Math.hypot(b.x - a.x, b.y - a.y) || 0.01;
+    if (d >= minD + 0.3) return;
+    const push = (r: Robot, o: Robot) => {
+      const v = (r.vl + r.vr) / 2;
+      let da = Math.atan2(o.y - r.y, o.x - r.x) - r.th;
+      da = Math.atan2(Math.sin(da), Math.cos(da));
+      return v > 0 && Math.abs(da) < 0.8 ? { x: Math.cos(r.th) * v, y: Math.sin(r.th) * v } : null;
+    };
+    const pa = push(a, b);
+    const pb = push(b, a);
+    if (pa || pb) {
+      const vx = ((pa?.x ?? 0) + (pb?.x ?? 0)) * 0.7;
+      const vy = ((pa?.y ?? 0) + (pb?.y ?? 0)) * 0.7;
+      // the one not pushing keeps whatever its own wheels add along the push
+      a.x = ax + vx * PY_DT + (pa ? 0 : a.x - ax);
+      a.y = ay + vy * PY_DT + (pa ? 0 : a.y - ay);
+      b.x = bx + vx * PY_DT + (pb ? 0 : b.x - bx);
+      b.y = by + vy * PY_DT + (pb ? 0 : b.y - by);
+    }
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const d2 = Math.hypot(dx, dy) || 0.01;
+    if (d2 < minD) {
+      const o = (minD - d2) / 2;
+      b.x += (dx / d2) * o;
+      b.y += (dy / d2) * o;
+      a.x -= (dx / d2) * o;
+      a.y -= (dy / d2) * o;
+    }
   }
 
   private host() {
@@ -272,6 +408,7 @@ export class PySim {
           return null;
         },
         stop: () => ((this.r.pl = this.r.pr = 0), null),
+        distance: () => this.range('front'),
         sonar: () => this.range('front'),
         sonar_right: () => this.range('right'),
         sonar_left: () => this.range('left'),
@@ -336,18 +473,37 @@ export class PySim {
     } else if (p?.t === 'wait' && this.t >= p.until) this.pending = null;
     if (this.pending || !this.gen) return;
     try {
-      const y = this.gen.next();
-      if (y.done) {
-        this.status = 'done';
-        r.pl = r.pr = 0;
-        this.gen = null;
-      } else if (y.value.t === 'act') {
-        this.line = y.value.line;
-        this.act(y.value);
+      for (let guard = 0; guard < 500; guard++) {
+        const y = this.gen.next();
+        if (y.done) {
+          this.status = 'done';
+          r.pl = r.pr = 0;
+          this.gen = null;
+        } else if (y.value.t === 'line') {
+          this.line = y.value.line;
+          this.vars = y.value.vars;
+          if (this.debug) {
+            this.waitStep = true;
+            return;
+          }
+          continue;
+        } else if (y.value.t === 'act') {
+          this.line = y.value.line;
+          this.act(y.value);
+        }
+        break;
       }
     } catch (e) {
       this.fail(e);
     }
+  }
+
+  stepLine() {
+    this.waitStep = false;
+  }
+  resume() {
+    this.debug = false;
+    this.waitStep = false;
   }
 
   get running() {
@@ -363,25 +519,34 @@ export class PySim {
 
   /** advance by `dt` seconds of simulated time */
   step(dt: number) {
+    if (this.waitStep) return;
     const ends = this.status !== 'run' && this.status !== 'done';
     let left = dt;
     while (left > 1e-9) {
       left -= PY_DT;
       if (ends) {
         stepRobot(this.r, PY_DT);
+        if (this.foe) stepRobot(this.foe, PY_DT);
         continue;
       }
       this.ctrl += PY_DT;
       if (this.ctrl >= PY_CTRL && this.status === 'run') {
         this.ctrl -= PY_CTRL;
         this.control();
+        if (this.foe) this.foeBrain();
         if ((this.status as PyStatus) === 'error') return;
       }
+      const was = this.foe && [this.r.x, this.r.y, this.foe.x, this.foe.y];
       stepRobot(this.r, PY_DT);
+      if (this.foe && was) {
+        stepRobot(this.foe, PY_DT);
+        this.shove(was[0], was[1], was[2], was[3]);
+      }
       this.t += PY_DT;
       this.check();
       if (this.status !== 'run' && this.status !== 'done') {
-        if (this.status !== 'win') this.r.pl = this.r.pr = 0;
+        if (this.status !== 'win' || this.foe) this.r.pl = this.r.pr = 0;
+        if (this.foe) this.foe.pl = this.foe.pr = 0;
         this.gen = null;
         this.pending = null;
         if (this.status === 'crash') this.r.vl = this.r.vr = 0;
@@ -396,6 +561,7 @@ export class PySim {
     const r = this.r;
     if (Math.abs(r.vl) + Math.abs(r.vr) > 0.3) return false;
     const w = this.w;
+    if (w.sumo) return false; // the bout goes on until someone is out of the ring
     if (w.stars) this.status = this.got >= w.stars.length ? 'win' : 'done';
     else if (w.stopAt !== undefined) this.status = Math.abs(this.range('front') - w.stopAt) <= 2 ? 'win' : 'done';
     else this.status = 'done';
@@ -413,6 +579,13 @@ export class PySim {
     }
     if (r.x < -10 || r.y < -10 || r.x > 250 || r.y > 160) {
       this.status = 'lost';
+      return;
+    }
+    if (w.sumo && this.foe) {
+      const g = w.sumo;
+      if (Math.hypot(r.x - g.x, r.y - g.y) > g.r + 2) this.status = 'lost';
+      else if (Math.hypot(this.foe.x - g.x, this.foe.y - g.y) > g.r + 2) this.status = 'win';
+      else if (this.t > 60) this.status = 'timeout';
       return;
     }
     if (w.stars) {

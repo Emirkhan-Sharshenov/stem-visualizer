@@ -318,6 +318,8 @@ const CUP_TRACKS: [string, string, string][] = [
   ['eight', 'Восьмёрка', 'Figure eight'],
   ['wave', 'Серпантин', 'Serpentine'],
   ['sharp', 'Прямые углы', 'Right angles'],
+  ['pymaze', 'Лабиринт · Python', 'Maze · Python'],
+  ['sumo', 'Робо-сумо', 'Robot sumo'],
 ];
 const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
@@ -325,7 +327,11 @@ const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
       <p className="text-[14px] text-ink-2 leading-relaxed">
-        {L('Кто быстрее всех проведёт робота по линии? Настрой регулятор в лаборатории «Робот-конструктор» → «Езда по линии» — лучший круг недели попадёт сюда. В понедельник таблица начинается заново.', 'Who drives the robot round the line fastest? Tune the controller in the Robot lab → Line following: your best lap of the week lands here. The table restarts on Monday.')}
+        {track === 'pymaze'
+          ? L('Кто быстрее всех выведет робота из лабиринта программой на Python? Лаборатория «Робот-конструктор» → «Код на Python» → «Лабиринт». Лучшее время недели попадёт сюда.', 'Who gets the robot out of the maze fastest with a Python program? Robot lab → Python code → Maze. Your best time of the week lands here.')
+          : track === 'sumo'
+            ? L('Робо-сумо: напиши на Python программу, которая быстрее всех вытолкнет соперника с ринга. «Код на Python» → «Робо-сумо». Считается самая быстрая победа недели.', 'Robot sumo: write a Python program that pushes the rival out of the ring fastest. Python code → Robot sumo. The fastest win of the week counts.')
+            : L('Кто быстрее всех проведёт робота по линии? Настрой регулятор в лаборатории «Робот-конструктор» → «Езда по линии» — лучший круг недели попадёт сюда. В понедельник таблица начинается заново.', 'Who drives the robot round the line fastest? Tune the controller in the Robot lab → Line following: your best lap of the week lands here. The table restarts on Monday.')}
       </p>
       <div className="flex flex-wrap gap-1.5">
         {CUP_TRACKS.map(([id, ru, en]) => (
@@ -333,8 +339,8 @@ const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
             {lang === 'ru' ? ru : en}
           </Button>
         ))}
-        <Button size="sm" variant="ghost" className="text-xs ml-auto" onPress={() => openLabTask({ key: 'cup', group: { ru: '', en: '' }, title: { ru: '', en: '' }, mode: 'robotics', tab: 'line' })}>
-          {L('Проехать круг →', 'Drive a lap →')}
+        <Button size="sm" variant="ghost" className="text-xs ml-auto" onPress={() => openLabTask({ key: 'cup', group: { ru: '', en: '' }, title: { ru: '', en: '' }, mode: 'robotics', ...(track === 'pymaze' ? { tab: 'py', item: 'maze' } : track === 'sumo' ? { tab: 'py', item: 'sumo' } : { tab: 'line' }) })}>
+          {track === 'sumo' ? L('На ринг →', 'To the ring →') : track === 'pymaze' ? L('В лабиринт →', 'To the maze →') : L('Проехать круг →', 'Drive a lap →')}
         </Button>
       </div>
       <CupBoard lang={lang} track={track} />

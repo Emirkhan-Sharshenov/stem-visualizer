@@ -4,6 +4,10 @@ import { CircleCheck, CircleX, Code2, Hand, Share2, Usb, Maximize2, Minimize2, P
 import { progress } from '../../lib/progress';
 import { readLabIntent } from '../../lib/labTasks';
 import { askMentor, explainError } from '../../lib/codeHelp';
+import { BuyList, rowsFromBench } from './BuyList';
+import { DebugBar } from '../robotics/DebugBar';
+import { measure, Multimeter } from './Multimeter';
+import { BB, BB_H, BB_HOLES, BB_W, bbHole, bbNet } from './breadboard';
 import { deleteSaved, listSaved, loadSaved, Project, readShared, saveProject, shareLink, takeSharedFromSession } from './projects';
 
 const RealBoardPanel = lazy(() => import('./RealBoardPanel'));
@@ -176,6 +180,11 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [hoverPin, setHoverPin] = useState<string | null>(null);
   const [codeTab, setCodeTab] = useState<'py' | 'cpp'>('py');
   const [real, setReal] = useState(false);
+  const [buy, setBuy] = useState(false);
+  const [meter, setMeter] = useState(false);
+  const [bb, setBb] = useState(false);
+  const H = bb ? 900 : 660;
+  const [probe, setProbe] = useState<string | null>(null);
   const [custom, setCustom] = useState(false);
   const [code, setCode] = useState('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -324,13 +333,14 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     setBoard(pr.board);
     setBenchBoard(pr.board);
     setComps(pr.comps);
+    setBb(!!pr.bb);
     setWires(pr.wires);
     setCustom(pr.custom);
     if (pr.custom) setCode(pr.code);
     setFrom(null);
     if (note) setResult({ ok: true, text: note });
   };
-  const current = (): Project => ({ board, comps, wires, code, custom });
+  const current = (): Project => ({ board, comps, wires, code, custom, bb });
   const share = async () => {
     try {
       const url = await shareLink(current());
@@ -351,7 +361,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
   const observeRef = useRef(observe);
   observeRef.current = observe;
 
-  const runOrStop = () => {
+  const runOrStop = (debug = false) => {
     if (running) return stopSim();
     if (an.short) {
       setResult({ ok: false, text: L('Короткое замыкание: питание соединено с GND! Настоящая плата перегрелась бы. Удали этот провод.', 'Short circuit: power is joined to GND! A real board would overheat. Delete that wire.') });
@@ -364,12 +374,16 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     }
     setResult(null);
     watch.current = freshWatch();
-    sim.current = new BoardSim(code, comps, an, inputs.current, lang);
+    sim.current = new BoardSim(code, comps, an, inputs.current, lang, debug);
     setFrame((f) => f + 1);
   };
 
   /* wiring */
   const nodePos = (id: string): { x: number; y: number; dir: number } | null => {
+    if (id.startsWith('BB:')) {
+      const h = bbHole(id);
+      return h ? { x: h.x, y: h.y, dir: -1 } : null;
+    }
     if (id.startsWith('B:')) {
       const p = BOARD_PINS.find((b) => b.id === id);
       return p ? { x: p.x, y: p.y, dir: p.top ? -1 : 1 } : null;
@@ -381,6 +395,8 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     return { x: c.x + p.x, y: c.y + COMP[c.type].h + 14, dir: 1 };
   };
   const tapNode = (id: string) => {
+    // with the multimeter on, a tap on a board socket puts the probe there and changes nothing
+    if (meter && id.startsWith('B:')) return setProbe(id);
     stopSim();
     setResult(null);
     if (!from) return setFrom(id);
@@ -388,12 +404,15 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     const a = from;
     setFrom(null);
     if (a.startsWith('B:') && id.startsWith('B:')) return;
+    if (a.startsWith('BB:') && id.startsWith('BB:') && bbNet(a) === bbNet(id)) return; // the same strip is already joined
     if (wires.some((w) => (w.a === a && w.b === id) || (w.a === id && w.b === a))) return;
     // a part's pin takes one wire: a new one replaces the old
-    const freeOf = (n: string) => (w: Wire) => n.startsWith('B:') || (w.a !== n && w.b !== n);
+    const freeOf = (n: string) => (w: Wire) => n.startsWith('B:') || n.startsWith('BB:') || (w.a !== n && w.b !== n);
     setWires((ws) => ws.filter(freeOf(a)).filter(freeOf(id)).concat({ a, b: id }));
   };
   const wireColor = (w: Wire) => {
+    const rail = [w.a, w.b].map((x) => bbHole(x)?.rail).find(Boolean);
+    if (rail) return rail === '+' ? '#E5484D' : '#5B6170';
     const b = [w.a, w.b].find((x) => x.startsWith('B:'));
     const p = b && BOARD_PINS.find((q) => q.id === b);
     return p ? WIRE_COLORS[p.kind] ?? '#F5A524' : '#F5A524';
@@ -419,7 +438,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
   /* dragging */
   const toSvg = (e: React.PointerEvent) => {
     const r = svg.current!.getBoundingClientRect();
-    return { x: ((e.clientX - r.left) / r.width) * 1000, y: ((e.clientY - r.top) / r.height) * 660 };
+    return { x: ((e.clientX - r.left) / r.width) * 1000, y: ((e.clientY - r.top) / r.height) * H };
   };
   const onDown = (e: React.PointerEvent, c: Comp) => {
     const p = toSvg(e);
@@ -430,7 +449,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     const d = drag.current;
     if (!d) return;
     const p = toSvg(e);
-    setComps((cs) => cs.map((c) => (c.id === d.id ? { ...c, x: Math.max(0, Math.min(1000 - COMP[c.type].w, p.x - d.dx)), y: Math.max(20, Math.min(660 - COMP[c.type].h - 30, p.y - d.dy)) } : c)));
+    setComps((cs) => cs.map((c) => (c.id === d.id ? { ...c, x: Math.max(0, Math.min(1000 - COMP[c.type].w, p.x - d.dx)), y: Math.max(20, Math.min(H - COMP[c.type].h - 30, p.y - d.dy)) } : c)));
   };
   const addPart = (type: CompType) => {
     stopSim();
@@ -695,13 +714,31 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
         <div className="flex flex-col gap-3 min-w-0">
           <p className="sm:hidden -mb-1 text-xs text-ink-3">{L('Схема шире экрана — листай её пальцем вбок. Детали перетаскиваются за подпись.', 'The bench is wider than the screen: swipe it sideways. Drag parts by their label.')}</p>
           <div className="relative rounded-xl border border-line overflow-x-auto overflow-y-hidden bg-[#0F1218]">
-            <svg ref={svg} viewBox="0 0 1000 660" className="block w-full min-w-[820px] select-none" onPointerMove={onMove} onPointerUp={() => (drag.current = null)}>
+            <svg ref={svg} viewBox={`0 0 1000 ${H}`} className="block w-full min-w-[820px] select-none" onPointerMove={onMove} onPointerUp={() => (drag.current = null)}>
               <defs>
                 <pattern id="bench-grid2" width="20" height="20" patternUnits="userSpaceOnUse">
                   <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(160,176,230,0.06)" strokeWidth="1" />
                 </pattern>
               </defs>
-              <rect width="1000" height="660" fill="url(#bench-grid2)" />
+              <rect width="1000" height={H} fill="url(#bench-grid2)" />
+              {bb && (
+                <g>
+                  <rect x={BB.x} y={BB.y} width={BB_W + 12} height={BB_H} rx={8} fill="#ECEAE2" stroke="#C9C5B8" />
+                  <rect x={BB.x} y={BB.y + 2 * BB.pitch + 8} width={BB_W + 12} height={2} fill="#E5484D" opacity={0.5} />
+                  {BB_HOLES.map((h) => {
+                    const used = wires.some((w) => w.a === h.id || w.b === h.id);
+                    const active = from === h.id;
+                    return (
+                      <g key={h.id} onClick={() => tapNode(h.id)} style={{ cursor: 'pointer' }}>
+                        <rect x={h.x - 7} y={h.y - 7} width={14} height={14} fill="transparent" />
+                        <rect x={h.x - 3.5} y={h.y - 3.5} width={7} height={7} rx={1} fill={active ? '#F5A524' : used ? '#12A594' : '#3A3A38'} />
+                      </g>
+                    );
+                  })}
+                  <text x={BB.x + 6} y={BB.y + 12} fontSize={9} fill="#E5484D">+</text>
+                  <text x={BB.x + 6} y={BB.y + 12 + BB.pitch} fontSize={9} fill="#3E7BFA">−</text>
+                </g>
+              )}
               {/* the board */}
               <rect x={BX} y={BY} width={BW} height={BD} rx={10} fill={BENCH.color} stroke="rgba(0,0,0,0.4)" strokeWidth={2} />
               <rect x={BX - 26} y={BY + BD / 2 - 30} width={56} height={60} rx={4} fill="#C9CED6" />
@@ -739,7 +776,20 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
                 if (!a || !b) return null;
                 const dd = `M ${a.x} ${a.y} C ${a.x} ${a.y + a.dir * 70} ${b.x} ${b.y + b.dir * 70} ${b.x} ${b.y}`;
                 return (
-                  <g key={i} onClick={() => (stopSim(), setWires((ws) => ws.filter((_, k) => k !== i)))} style={{ cursor: 'pointer' }}>
+                  <g
+                    key={i}
+                    onClick={() => {
+                      // with the multimeter on, a wire is a way to touch the board socket it plugs into
+                      if (meter) {
+                        const end = [w.a, w.b].find((x) => x.startsWith('B:'));
+                        if (end) setProbe(end);
+                        return;
+                      }
+                      stopSim();
+                      setWires((ws) => ws.filter((_, k) => k !== i));
+                    }}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <path d={dd} fill="none" stroke="transparent" strokeWidth={14} />
                     <path d={dd} fill="none" stroke={wireColor(w)} strokeWidth={4} strokeLinecap="round" />
                     <path d={dd} fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth={1.2} strokeLinecap="round" />
@@ -758,13 +808,13 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
                 </g>
               )}
               {from ? (
-                <text x={500} y={650} textAnchor="middle" fontSize={13} fill="#F5A524">
+                <text x={500} y={H - 10} textAnchor="middle" fontSize={13} fill="#F5A524">
                   {L('Теперь нажми на второй конец провода (или на тот же вывод, чтобы отменить)', 'Now tap the other end of the wire (or the same pin to cancel)')}
                 </text>
               ) : (
                 comps.length > 0 &&
                 wires.length === 0 && (
-                  <text x={500} y={650} textAnchor="middle" fontSize={13} fill="#8E93A0">
+                  <text x={500} y={H - 10} textAnchor="middle" fontSize={13} fill="#8E93A0">
                     {L('Нажми на вывод детали (золотой кружок), потом на гнездо платы', 'Tap a part’s pin (the gold dot), then a board socket')}
                   </text>
                 )
@@ -777,9 +827,14 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
 
           {/* run and the inputs of the running circuit */}
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-3">
-            <Button className="text-sm font-medium" onPress={runOrStop}>
+            <Button className="text-sm font-medium" onPress={() => runOrStop()}>
               {running ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />} {running ? L('Стоп', 'Stop') : L('Запустить', 'Run')}
             </Button>
+            {!running && (
+              <Button variant="outline" className="text-sm" onPress={() => runOrStop(true)}>
+                🐞 {L('По шагам', 'Step by step')}
+              </Button>
+            )}
             {mission.solution.length > 0 && (
               <Button variant="outline" className="text-sm" onPress={autoWire}>
                 <Wand2 className="w-4 h-4" /> {L('Подключить за меня', 'Wire it for me')}
@@ -787,6 +842,14 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
             )}
             <Button variant="ghost" className="text-sm" onPress={() => (stopSim(), setWires([]), setResult(null))}>
               <RotateCcw className="w-4 h-4" /> {L('Снять провода', 'Clear wires')}
+            </Button>
+            {mid === 'free' && (
+              <Button size="sm" variant={bb ? 'primary' : 'outline'} className="text-xs" onPress={() => (bb && setWires((ws) => ws.filter((w) => !w.a.startsWith('BB:') && !w.b.startsWith('BB:'))), setBb((v) => !v))}>
+                ▦ {L('Макетная плата', 'Breadboard')}
+              </Button>
+            )}
+            <Button size="sm" variant={meter ? 'primary' : 'outline'} className="text-xs" onPress={() => (setMeter((m) => !m), setProbe(null))}>
+              🔎 {L('Мультиметр', 'Multimeter')}
             </Button>
             {has('joy') && (
               <>
@@ -839,6 +902,18 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
               </Button>
             )}
           </div>
+          {meter && <Multimeter lang={lang} pin={probe} reading={probe ? measure(probe, s, an, inp) : null} t={s?.st.t ?? 0} />}
+          {meter && <p className="-mt-1 text-xs text-ink-3">{L('Пока мультиметр включён, нажатие на гнездо платы ставит туда щуп, а не провод. Запусти схему и посмотри, как меняется напряжение.', 'While the multimeter is on, tapping a board socket puts the probe there instead of a wire. Run the circuit and watch the voltage change.')}</p>}
+          {live && s!.debug && (
+            <DebugBar
+              lang={lang}
+              line={s!.st.line}
+              vars={s!.vars}
+              waiting={s!.waitStep}
+              onStep={() => (s!.stepLine(), setFrame((f) => f + 1))}
+              onResume={() => (s!.resume(), setFrame((f) => f + 1))}
+            />
+          )}
           {(result || an.short) && (
             <div className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${result?.ok && !an.short ? 'border-[#12A594] bg-[#12A594]/10' : 'border-[#E5484D] bg-[#E5484D]/10'} text-ink`}>
               {result?.ok && !an.short ? <CircleCheck className="w-4 h-4 mt-0.5 text-[#12A594] shrink-0" /> : <CircleX className="w-4 h-4 mt-0.5 text-[#E5484D] shrink-0" />}
@@ -1023,6 +1098,10 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
               <Button size="sm" variant="outline" className="text-xs" isDisabled={!comps.length} onPress={share}>
                 <Share2 className="w-3.5 h-3.5" /> {L('Поделиться ссылкой', 'Share a link')}
               </Button>
+              <Button size="sm" variant={buy ? 'secondary' : 'ghost'} className="text-xs" isDisabled={!comps.length} onPress={() => setBuy((b) => !b)}>
+                🛒 {L('Что купить для этой схемы', 'What to buy for this circuit')}
+              </Button>
+              {buy && comps.length > 0 && <BuyList lang={lang} rows={rowsFromBench(board, comps.map((c) => c.type), lang)} />}
               {saved.length > 0 && (
                 <ul className="flex flex-col gap-1 max-h-[160px] overflow-y-auto">
                   {saved.map((p) => (

@@ -222,6 +222,8 @@ export interface Badge {
   part: number;
 }
 
+const countLabs = (p: Progress, prefix: string) => Object.keys(p.labs ?? {}).filter((k) => k.startsWith(prefix)).length;
+
 /** badges for real learning actions */
 export function badges(p: Progress, totals: Record<string, number>): Badge[] {
   const done = Object.values(p.completed).filter(Boolean).length;
@@ -248,6 +250,13 @@ export function badges(p: Progress, totals: Record<string, number>): Badge[] {
     b('solver', '🧮', 'Решатель', 'Problem solver', 'Реши правильно 50 задач', 'Solve 50 problems correctly', Object.values(p.problems ?? {}).reduce((s, x) => s + x.ok, 0), 50),
     b('tester', '⏱️', 'Тренировка', 'Practice run', 'Пройди 3 тренировочных теста', 'Finish 3 practice tests', p.tests.length, 3),
     b('all', '🌌', 'Вся программа', 'Whole course', 'Пройди все темы', 'Complete every topic', done, totals.all ?? 660),
+    // robotics: the workbench, the robot lab and the workshop
+    b('circuit', '💡', 'Первая схема', 'First circuit', 'Выполни миссию на верстаке', 'Complete a workbench mission', countLabs(p, 'bench-'), 1),
+    b('engineer', '🔌', 'Схемотехник', 'Circuit builder', 'Выполни все 9 миссий верстака', 'Complete all 9 workbench missions', countLabs(p, 'bench-'), 9),
+    b('coder', '🐍', 'Программист роботов', 'Robot coder', 'Пройди 3 задания робота на Python', 'Finish 3 robot missions in Python', countLabs(p, 'robot-py-'), 3),
+    b('regulator', '🎛️', 'Свой регулятор', 'Own controller', 'Проведи робота по линии своим кодом на Python', 'Drive the robot round the line with your own Python code', p.labs['robot-py-line'] ? 1 : 0, 1),
+    b('workshop', '🛠️', 'Мастер', 'Master builder', 'Получи ★★★ за 3 заказа мастерской', 'Earn ★★★ on 3 workshop orders', countLabs(p, 'workshop3-'), 3),
+    b('hardware', '🔧', 'Настоящее железо', 'Real hardware', 'Запусти программу на настоящей плате', 'Run a program on a real board', p.labs['real-board'] ? 1 : 0, 1),
   ];
 }
 

@@ -172,6 +172,8 @@ export function analyse(comps: Comp[], wires: Wire[], lang: Lang): Analysis {
   };
   const union = (a: string, b: string) => parent.set(find(a), find(b));
   wires.forEach((w) => union(w.a, w.b));
+  // the holes of one breadboard strip are joined inside the breadboard
+  [...parent.keys()].filter((k) => k.startsWith('BB:')).forEach((k) => union(k, `bbnet:${k.split('#')[0]}`));
   // pins with the same name (the three GNDs) and SDA/A4, SCL/A5 are one net
   [...parent.keys()].filter((k) => k.startsWith('B:')).forEach((k) => union(k, `net:${same(pinName(k))}`));
   const nets = new Map<string, Set<string>>();
@@ -450,14 +452,19 @@ export class BoardSim {
   an: Analysis;
   inputs: Inputs;
 
-  constructor(src: string, comps: Comp[], an: Analysis, inputs: Inputs, lang: Lang) {
+  /** step debugger: stop before every line; `waitStep` holds the program (and its clock) until the next step */
+  debug = false;
+  waitStep = false;
+  vars: [string, string][] = [];
+  constructor(src: string, comps: Comp[], an: Analysis, inputs: Inputs, lang: Lang, debug = false) {
+    this.debug = debug;
     this.lang = lang;
     this.comps = comps;
     this.an = an;
     this.inputs = inputs;
     this.st = { digital: new Map(), pwm: new Map(), modes: new Map(), tones: new Map(), servo: new Map(), lcd: ['', ''], serial: [], t: 0, status: 'run', err: null, line: 0, warned: new Set() };
     try {
-      this.gen = run(compile(src, lang), this.host(), lang);
+      this.gen = run(compile(src, lang), this.host(), lang, debug);
     } catch (e) {
       this.fail(e);
     }
@@ -603,7 +610,7 @@ export class BoardSim {
 
   /** advance by dt seconds; the program keeps its own clock, so many short delays inside one frame add up exactly */
   step(dt: number) {
-    if (this.st.status !== 'run') return;
+    if (this.st.status !== 'run' || this.waitStep) return;
     this.st.t += dt;
     this.st.tones.forEach((v, k) => v.until < this.pt && this.st.tones.delete(k));
     if (!this.gen) return;
@@ -616,7 +623,14 @@ export class BoardSim {
           this.st.status = 'done';
           return;
         }
-        if (y.value.t === 'act') {
+        if (y.value.t === 'line') {
+          this.st.line = y.value.line;
+          this.vars = y.value.vars;
+          if (this.debug) {
+            this.waitStep = true;
+            return;
+          }
+        } else if (y.value.t === 'act') {
           this.st.line = y.value.line;
           this.pt += Math.max(0, y.value.args[0] ?? 0) / 1000;
         } else {
@@ -633,6 +647,15 @@ export class BoardSim {
 
   stop() {
     if (this.st.status === 'run') this.st.status = 'stopped';
+  }
+  /** run one more line */
+  stepLine() {
+    this.waitStep = false;
+  }
+  /** leave the debugger and run on */
+  resume() {
+    this.debug = false;
+    this.waitStep = false;
   }
 
   /* what the parts show */

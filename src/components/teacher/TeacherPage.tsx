@@ -29,6 +29,7 @@ import { buildPlan } from '../progress/StudyPlan';
 import { ProGate } from '../pro/ProPage';
 import { gradeName } from '../../data/curriculum/index';
 import { isLabRef, LAB_TASKS, labTask, openLabTask } from '../../lib/labTasks';
+import { RoboCourse } from './RoboCourse';
 
 type Lang = 'ru' | 'en';
 type OpenTopic = (id: string) => void;
@@ -68,7 +69,7 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
   const [due, setDue] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [what, setWhat] = useState<'theory' | 'lab'>('theory');
+  const [what, setWhat] = useState<'theory' | 'lab' | 'course'>('theory');
   const [labKey, setLabKey] = useState(LAB_TASKS[0].key);
   const groups = Array.from(new Set(LAB_TASKS.map((x) => x.group[lang])));
 
@@ -118,6 +119,7 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
           [
             ['theory', L('Тема или тест', 'A topic or test')],
             ['lab', L('Практика в лаборатории', 'Lab practice')],
+            ['course', L('🤖 Курс робототехники', '🤖 Robotics course')],
           ] as const
         ).map(([k, label]) => (
           <Button key={k} size="sm" variant={what === k ? 'primary' : 'outline'} className="text-xs" onPress={() => setWhat(k)}>
@@ -125,7 +127,9 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
           </Button>
         ))}
       </div>
-      {what === 'lab' ? (
+      {what === 'course' ? (
+        <RoboCourse lang={lang} classId={classId} onDone={onDone} />
+      ) : what === 'lab' ? (
         <>
           <div className="grid sm:grid-cols-[1fr_180px_auto] gap-2">
             <select aria-label={L('Задание', 'Task')} className={field} value={labKey} onChange={(e) => setLabKey(e.target.value)}>

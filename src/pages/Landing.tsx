@@ -47,6 +47,7 @@ export const Landing: React.FC<LandingProps> = ({ lang, onToggleLang, onNavigate
           <nav className="hidden md:flex items-center gap-7 text-[15px] font-medium text-ink-2">
             <a href="#features" className="hover:text-ink transition-colors">{t.nav.features}</a>
             <a href="#subjects" className="hover:text-ink transition-colors">{t.nav.subjects}</a>
+            <a href="#robotics" className="hover:text-ink transition-colors">{lang === 'ru' ? 'Робототехника' : 'Robotics'}</a>
             <a href="#how" className="hover:text-ink transition-colors">{t.nav.how}</a>
             <a href="#pricing" className="hover:text-ink transition-colors">{t.nav.pricing}</a>
           </nav>
@@ -315,6 +316,56 @@ export const Landing: React.FC<LandingProps> = ({ lang, onToggleLang, onNavigate
               </Reveal>
             ))}
           </div>
+        </section>
+
+        {/* Robotics */}
+        <section id="robotics" className="max-w-6xl mx-auto px-4 sm:px-6 pb-20 sm:pb-28 scroll-mt-16">
+          <Reveal>
+            <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#0B7A6C] bg-[#12A594]/10 rounded-full px-3 py-1">🤖 {lang === 'ru' ? 'Новое: робототехника' : 'New: robotics'}</span>
+            <h2 className={`${h2} mt-4`}>{lang === 'ru' ? 'Робототехника и Arduino — прямо в браузере' : 'Robotics and Arduino, right in the browser'}</h2>
+            <p className="mt-4 text-[17px] text-ink-2 leading-relaxed max-w-2xl">
+              {lang === 'ru'
+                ? 'Онлайн-симулятор Arduino, роботы на Python и готовый школьный курс. Без покупки наборов и установки программ — собирай схемы, пиши код и смотри, как робот едет.'
+                : 'An online Arduino simulator, robots in Python and a ready school course. No kits to buy, nothing to install: build circuits, write code and watch the robot drive.'}
+            </p>
+          </Reveal>
+          <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {(lang === 'ru'
+              ? [
+                  ['🔌', 'Симулятор Arduino онлайн', 'Верстак с Uno, Nano и ESP32, макетной платой и мультиметром: собери схему из 12 деталей и запрограммируй её.'],
+                  ['🐍', 'Роботы на Python', 'Квадрат, линия, лабиринт и робо-сумо. Отладчик по шагам показывает каждую переменную.'],
+                  ['🧩', '29 деталей в 3D', 'Платы, датчики, моторы и драйверы: разбери, собери и узнай, как подключить каждую.'],
+                  ['🛠️', 'Игра «Робо-мастерская»', 'Выполняй заказы клиентов в рамках бюджета — и получи список покупок для настоящего робота.'],
+                  ['🏆', 'Кубки недели', 'Гонки по линии, лабиринт на время и робо-сумо: соревнуйся с учениками со всей страны.'],
+                  ['🎓', 'Готовый курс для школы', '8 уроков с планами, критериями и ДЗ. Учитель назначает весь курс одной кнопкой.'],
+                ]
+              : [
+                  ['🔌', 'An online Arduino simulator', 'A bench with an Uno, Nano or ESP32, a breadboard and a multimeter: build a circuit from 12 parts and program it.'],
+                  ['🐍', 'Robots in Python', 'A square, the line, a maze and robot sumo. The step debugger shows every variable.'],
+                  ['🧩', '29 parts in 3D', 'Boards, sensors, motors and drivers: take them apart, assemble them and learn how to wire each.'],
+                  ['🛠️', 'The Robot workshop game', 'Fill customer orders within budget and get a shopping list for a real robot.'],
+                  ['🏆', 'Weekly cups', 'Line racing, the maze against the clock and robot sumo: compete with students across the country.'],
+                  ['🎓', 'A ready school course', 'Eight lessons with plans, marks and homework. A teacher assigns the whole course with one button.'],
+                ]
+            ).map(([icon, title, text], i) => (
+              <Reveal key={title} delay={i * 70} className={`${card} p-7`}>
+                <div className="text-[28px] leading-none">{icon}</div>
+                <h3 className="mt-4 font-serif font-bold text-[20px] tracking-[-0.02em] text-ink">{title}</h3>
+                <p className="mt-2 text-[15px] text-ink-2 leading-relaxed">{text}</p>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal className="mt-8 flex flex-wrap gap-3">
+            <a href="#/app?lab=robotics" className={btnPrimary}>
+              {lang === 'ru' ? 'Открыть лабораторию роботов' : 'Open the robot lab'}
+            </a>
+            <a href="#/app?lab=electronics" className={btnSecondary}>
+              {lang === 'ru' ? 'Симулятор Arduino' : 'Arduino simulator'}
+            </a>
+            <a href="/robotics" className={btnSecondary}>
+              {lang === 'ru' ? 'Программа курса' : 'The course plan'}
+            </a>
+          </Reveal>
         </section>
 
         {/* Pricing */}

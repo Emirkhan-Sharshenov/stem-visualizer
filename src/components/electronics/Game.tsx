@@ -3,6 +3,7 @@ import { Button } from '@heroui/react';
 import { AlertTriangle, ArrowLeft, Check, CircleX, Lock, Minus, Package, Plus, Sparkles, Star, Trash2, Wrench } from 'lucide-react';
 import { progress } from '../../lib/progress';
 import { readLabIntent } from '../../lib/labTasks';
+import { BuyList, rowsFromBox } from './BuyList';
 import { CATS, ITEMS, tx } from './data';
 import { Box, CAP_NAMES, Cap, judge, ORDERS, SPECS, stars } from './gameData';
 import type { Cat } from './types';
@@ -111,6 +112,7 @@ export const Game: React.FC<{ lang: Lang }> = ({ lang }) => {
       setScores(next);
       saveStars(next);
       progress.recordLab(`workshop-${order.id}`);
+      if (s === 3) progress.recordLab(`workshop3-${order.id}`);
     }
     setTest({ step: 0, lines, stars: s });
   };
@@ -342,6 +344,7 @@ export const Game: React.FC<{ lang: Lang }> = ({ lang }) => {
           <Button className="text-sm font-medium" isDisabled={!inBox.length} onPress={runTest}>
             <Wrench className="w-4 h-4" /> {free ? L('Испытать и составить паспорт', 'Test and write the passport') : L('Собрать и испытать', 'Build and test')}
           </Button>
+          {test && test.step >= test.lines.length && test.stars > 0 && <BuyList lang={lang} rows={rowsFromBox(box, lang)} />}
           {test && (
             <div className="rounded-xl border border-line bg-muted p-3 flex flex-col gap-1.5">
               <div className="text-xs font-medium text-ink-2">{free ? L('Паспорт устройства', 'Device passport') : L('Испытание', 'Test run')}</div>

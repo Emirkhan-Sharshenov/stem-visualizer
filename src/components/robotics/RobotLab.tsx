@@ -6,6 +6,7 @@ import { progress } from '../../lib/progress';
 import { readLabIntent } from '../../lib/labTasks';
 import { submitLap } from '../../lib/cup';
 import { CupBoard } from './CupBoard';
+import { DebugBar } from './DebugBar';
 import { askMentor, explainError } from '../../lib/codeHelp';
 import { glow, STAGE } from '../../lib/stage';
 import { PySim, PyStatus, WORLDS } from './pysim';
@@ -104,7 +105,7 @@ function drawWalls(ctx: CanvasRenderingContext2D, v: View, walls: Seg[]) {
 }
 
 /** the robot from above; `leds` are light-sensor spots (lit when they see the line) */
-function drawRobot(ctx: CanvasRenderingContext2D, v: View, r: Robot, leds: { p: Vec; dark: boolean }[] = []) {
+function drawRobot(ctx: CanvasRenderingContext2D, v: View, r: Robot, leds: { p: Vec; dark: boolean }[] = [], tone: [string, string] = ['#2BC4AE', '#0B7A6C']) {
   const s = v.s;
   ctx.save();
   ctx.translate(r.x * s, r.y * s);
@@ -137,8 +138,8 @@ function drawRobot(ctx: CanvasRenderingContext2D, v: View, r: Robot, leds: { p: 
   }
   // body
   const g = ctx.createLinearGradient(0, -ROBOT.wid / 2 * s, 0, (ROBOT.wid / 2) * s);
-  g.addColorStop(0, r.crashed ? '#E5484D' : '#2BC4AE');
-  g.addColorStop(1, r.crashed ? '#A3262A' : '#0B7A6C');
+  g.addColorStop(0, r.crashed ? '#E5484D' : tone[0]);
+  g.addColorStop(1, r.crashed ? '#A3262A' : tone[1]);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.roundRect(-ROBOT.len * 0.35 * s, (-ROBOT.wid / 2 + 0.6) * s, ROBOT.len * s, (ROBOT.wid - 1.2) * s, 3 * s);
@@ -1049,6 +1050,30 @@ const CodeLab: React.FC<{ lang: Lang }> = ({ lang }) => {
 
   const win = ui.finished && !ui.crashed && ui.got >= mission.stars.length;
   const blocks = prog.filter((c) => c.t !== 'end').length;
+  // the same algorithm as Python text: the bridge from blocks to code
+  const pyText = (() => {
+    const out: string[] = [];
+    let ind = 0;
+    let loop = 0;
+    const call: Record<string, string> = { fwd: 'forward', back: 'back', left: 'left', right: 'right' };
+    prog.forEach((c) => {
+      if (c.t === 'end') ind = Math.max(0, ind - 1);
+      else if (c.t === 'repeat') {
+        out.push(`${'    '.repeat(ind)}for ${'ijk'[loop % 3]} in range(${c.v}):`);
+        loop++;
+        ind++;
+      } else out.push(`${'    '.repeat(ind)}${call[c.t]}(${c.v})`);
+    });
+    // an empty loop body is not valid Python
+    const NL = String.fromCharCode(10);
+    return out
+      .map((l, i) => {
+        const inner = '    '.repeat(l.search(/\S/) / 4 + 1);
+        return l.endsWith(':') && !(out[i + 1] ?? '').startsWith(inner) ? `${l}${NL}${inner}pass` : l;
+      })
+      .join(NL);
+  })();
+  const [showPy, setShowPy] = useState(false);
   useEffect(() => {
     if (win) progress.recordLab(`robot-${mission.id}`);
   }, [win, mission.id]);
@@ -1167,6 +1192,19 @@ const CodeLab: React.FC<{ lang: Lang }> = ({ lang }) => {
             <RotateCcw className="w-4 h-4" />
           </Button>
         </div>
+        <div className="border-t border-line pt-3 flex flex-col gap-2">
+          <Button size="sm" variant={showPy ? 'secondary' : 'outline'} className="text-xs self-start" onPress={() => setShowPy((v) => !v)}>
+            🐍 {showPy ? L('Скрыть Python', 'Hide Python') : L('Эта же программа на Python', 'This program in Python')}
+          </Button>
+          {showPy && (
+            <>
+              <pre translate="no" data-no-ky className="rounded-lg bg-[#0E1016] p-3 font-mono text-[12.5px] leading-[19px] text-[#E6E9F2] whitespace-pre overflow-x-auto">
+                {pyText || '# ' + L('добавь блоки', 'add some blocks')}
+              </pre>
+              <p className="text-xs text-ink-2 leading-relaxed">{L('Каждый блок — одна строка кода, а «Повторить» — цикл for: всё, что внутри, сдвинуто на 4 пробела. Скопируй это во вкладку «Код на Python» — робот поедет так же.', 'Each block is one line of code, and Repeat is a for loop: everything inside is indented by 4 spaces. Copy this into the Python code tab and the robot drives the same way.')}</p>
+            </>
+          )}
+        </div>
         <p className="border-t border-line pt-3 text-xs text-ink-2 leading-relaxed">
           <Star className="inline w-3.5 h-3.5 text-[#F5A524] -mt-0.5" /> {L('Робот едет по энкодерам колёс (считает обороты: путь = 2πr · обороты) и поворачивает по гироскопу. Блоки внутри «Повторить» выполняются нужное число раз.', 'The robot drives by its wheel encoders (counting turns: distance = 2πr · turns) and turns by its gyroscope. Blocks inside Repeat run the given number of times.')}
         </p>
@@ -1212,6 +1250,9 @@ const saveCode = (id: string, src: string) => {
   }
 };
 
+/** worlds of the Python lab that have a weekly cup (0015_robot_cup_more.sql) */
+const PY_CUP: Record<string, string> = { maze: 'pymaze', sumo: 'sumo' };
+
 const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
   const [wid, setWid] = useState(() => {
@@ -1242,8 +1283,8 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     setSrc(v);
     saveCode(wid, v);
   };
-  const start = () => {
-    sim.current = new PySim(world, src, lang);
+  const start = (debug = false) => {
+    sim.current = new PySim(world, src, lang, debug);
     uiAt.current = -1;
   };
   const halt = () => sim.current.stop();
@@ -1275,6 +1316,26 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
         for (let x = 30; x < FIELD.w; x += 30) ctx.fillText(String(x), x * v.s + 3, 11);
       }
       drawWalls(ctx, v, w.walls.slice(4));
+      if (w.sumo) {
+        // the ring: a black disc with a white edge band
+        const g = w.sumo;
+        ctx.fillStyle = '#F2F2EE';
+        ctx.beginPath();
+        ctx.arc(g.x * v.s, g.y * v.s, g.r * v.s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#121318';
+        ctx.beginPath();
+        ctx.arc(g.x * v.s, g.y * v.s, (g.r - 5) * v.s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(229,72,77,0.55)';
+        ctx.lineWidth = 2;
+        for (const sx of [-12, 12]) {
+          ctx.beginPath();
+          ctx.moveTo((g.x + sx) * v.s, (g.y - 8) * v.s);
+          ctx.lineTo((g.x + sx) * v.s, (g.y + 8) * v.s);
+          ctx.stroke();
+        }
+      }
       if (w.stopAt !== undefined) {
         // where the robot's centre should stop: the sensor sits at the front of the body
         const x = (238 - w.stopAt - ROBOT.len * 0.65) * v.s;
@@ -1316,9 +1377,9 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
       });
       drawTrail(ctx, v, s.r, w.track ? 'rgba(18,165,148,0.45)' : '#2BC4AE', w.track ? 2 : 3);
       // the sonar beams this world uses
-      if (!w.track && w.walls.length) {
-        for (const sd of w.exit ? (['front', 'right'] as const) : (['front'] as const)) {
-          const rr = rangeAt(s.r, sd, w.walls, w.cone);
+      if (!w.track && (w.walls.length || w.sumo)) {
+        for (const sd of w.exit ? (['front', 'right'] as const) : w.sumo ? (['front', 'left', 'right'] as const) : (['front'] as const)) {
+          const rr = rangeAt(s.r, sd, s.obstacles(), w.cone);
           ctx.fillStyle = 'rgba(43,196,174,0.10)';
           ctx.beginPath();
           ctx.moveTo(rr.from.x * v.s, rr.from.y * v.s);
@@ -1327,12 +1388,13 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           ctx.fill();
         }
       }
+      if (s.foe) drawRobot(ctx, v, s.foe, [], ['#F5A524', '#B5650B']);
       drawRobot(ctx, v, s.r, w.track ? s.sensors().map((p) => ({ p, dark: s.light(p) < 50 })) : []);
     }
     const now = performance.now();
     if (now - uiAt.current > 100 || uiAt.current < 0) {
       uiAt.current = now;
-      setUi({ status: s.status, line: s.line, out: s.out.slice(-60), err: s.err, got: s.got, t: s.t, front: s.w.walls.length ? s.range('front') : 0, enc: (s.r.el + s.r.er) / 2, lap: s.lapShare() });
+      setUi({ status: s.status, line: s.line, out: s.out.slice(-60), err: s.err, got: s.got, t: s.t, front: s.w.walls.length || s.foe ? s.range('front') : 0, enc: (s.r.el + s.r.er) / 2, lap: s.lapShare() });
     }
   });
 
@@ -1340,7 +1402,11 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     if (con.current) con.current.scrollTop = con.current.scrollHeight;
   }, [ui.out.length, ui.err]);
   useEffect(() => {
-    if (ui.status === 'win') progress.recordLab(`robot-py-${wid}`);
+    if (ui.status !== 'win') return;
+    progress.recordLab(`robot-py-${wid}`);
+    // the maze and the sumo ring have their own weekly cups: the fastest win counts
+    const cup = PY_CUP[wid];
+    if (cup) void submitLap(cup, sim.current.t);
   }, [ui.status, wid]);
 
   // Tab inserts four spaces (Shift+Tab takes them away); Enter keeps the indent and adds one after a colon
@@ -1379,7 +1445,9 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const errLine = ui.err?.line ?? 0;
   const msg: Partial<Record<PyStatus, string>> = {
     win:
-      world.stopAt !== undefined
+      world.sumo
+        ? L(`Соперник вытолкнут за ${fmt(ui.t)} с!`, `The rival is pushed out in ${fmt(ui.t)} s!`)
+        : world.stopAt !== undefined
         ? L(`Готово! Робот стоит в ${fmt(ui.front)} см от стены`, `Done! The robot stands ${fmt(ui.front)} cm from the wall`)
         : world.track
           ? L(`Круг пройден за ${fmt(ui.t)} с!`, `Lap done in ${fmt(ui.t)} s!`)
@@ -1387,8 +1455,8 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
             ? L(`Выход найден за ${fmt(ui.t)} с!`, `Exit found in ${fmt(ui.t)} s!`)
             : L('Задание выполнено!', 'Mission complete!'),
     crash: L('Удар о стену! Поправь программу', 'Hit a wall! Fix the program'),
-    lost: world.track ? L('Робот потерял линию', 'The robot lost the line') : L('Робот уехал с поля', 'The robot left the field'),
-    timeout: L('Время вышло (3 минуты)', 'Time is up (3 minutes)'),
+    lost: world.sumo ? L('Тебя вытолкнули с ринга — попробуй ещё раз', 'You were pushed out of the ring: try again') : world.track ? L('Робот потерял линию', 'The robot lost the line') : L('Робот уехал с поля', 'The robot left the field'),
+    timeout: world.sumo ? L('Ничья: за минуту никто не вылетел', 'A draw: nobody left the ring in a minute') : L('Время вышло (3 минуты)', 'Time is up (3 minutes)'),
     error: L('Ошибка в программе', 'An error in the program'),
   };
   const ended = ui.status === 'stopped' && ui.t > 0 && !ui.err;
@@ -1420,7 +1488,7 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           ) : world.track ? (
             <Stat k={L('Круг', 'Lap')} v={`${Math.round(ui.lap * 100)} %`} tone="#F5A524" />
           ) : (
-            <Stat k={L('Дальномер', 'Rangefinder')} v={world.walls.length ? `${Math.round(ui.front)} ${L('см', 'cm')}` : '—'} />
+            <Stat k={L('Дальномер', 'Rangefinder')} v={world.walls.length || world.sumo ? `${Math.round(ui.front)} ${L('см', 'cm')}` : '—'} />
           )}
           <Stat k={L('Энкодеры', 'Encoders')} v={`${Math.round(ui.enc)} ${L('см', 'cm')}`} />
           <Stat k={L('Время', 'Time')} v={`${fmt(ui.t)} ${L('с', 's')}`} />
@@ -1473,6 +1541,11 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           <Button className="flex-1 text-sm font-medium" onPress={() => (active ? halt() : start())}>
             {active ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />} {active ? L('Стоп', 'Stop') : L('Запустить', 'Run')}
           </Button>
+          {!active && (
+            <Button variant="outline" className="text-sm" aria-label={L('По шагам', 'Step by step')} onPress={() => start(true)}>
+              🐞
+            </Button>
+          )}
           <Button variant="outline" className="text-sm" aria-label={L('Сначала', 'Reset')} onPress={reset}>
             <RotateCcw className="w-4 h-4" />
           </Button>
@@ -1480,6 +1553,16 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
             ×3
           </Button>
         </div>
+        {active && sim.current.debug && (
+          <DebugBar
+            lang={lang}
+            line={sim.current.line}
+            vars={sim.current.vars}
+            waiting={sim.current.waitStep}
+            onStep={() => (sim.current.stepLine(), (uiAt.current = -1))}
+            onResume={() => (sim.current.resume(), (uiAt.current = -1))}
+          />
+        )}
         <div className="flex gap-2 flex-wrap">
           <Button size="sm" variant="ghost" className="text-xs" onPress={() => edit(world.example)}>
             {L('Показать решение', 'Show a solution')}
@@ -1518,6 +1601,12 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           )}
           {ui.err && explainError(ui.err.msg, lang) && <div className="mt-1 font-sans text-[12.5px] leading-relaxed text-[#D5D7DD]">💡 {explainError(ui.err.msg, lang)}</div>}
         </div>
+        {PY_CUP[wid] && (
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <span className="text-xs font-medium text-ink-2">🏆 {wid === 'sumo' ? L('Кубок робо-сумо этой недели', 'This week’s sumo cup') : L('Кубок лабиринта этой недели', 'This week’s maze cup')}</span>
+            <CupBoard lang={lang} track={PY_CUP[wid]} compact />
+          </div>
+        )}
       </aside>
     </div>
   );

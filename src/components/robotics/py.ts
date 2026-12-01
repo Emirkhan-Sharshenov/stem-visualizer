@@ -30,7 +30,11 @@ type Stmt =
   | { k: 'return'; e: Expr | null; line: number }
   | { k: 'break' | 'continue' | 'pass'; line: number };
 
-export type Yield = { t: 'tick' } | { t: 'act'; name: string; args: number[]; line: number };
+export type Yield =
+  | { t: 'tick' }
+  | { t: 'act'; name: string; args: number[]; line: number }
+  /** with tracing on: the statement about to run, and the variables visible there (for a step debugger) */
+  | { t: 'line'; line: number; vars: [string, string][] };
 
 export class PyError extends Error {
   line: number;
@@ -390,7 +394,7 @@ export function compile(src: string, lang: Lang) {
 const show = (v: Val): string => (v === null ? 'None' : v === true ? 'True' : v === false ? 'False' : Array.isArray(v) ? `[${v.map(show).join(', ')}]` : typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : typeof v === 'object' ? `<${v.fn}>` : v);
 export const fmtVal = show;
 
-export function* run(prog: Stmt[], host: Host, lang: Lang): Generator<Yield, void, void> {
+export function* run(prog: Stmt[], host: Host, lang: Lang, trace = false): Generator<Yield, void, void> {
   LANG = lang;
   const globals = new Map<string, Val>(Object.entries(host.consts ?? {}));
   let steps = 0;
@@ -557,7 +561,17 @@ export function* run(prog: Stmt[], host: Host, lang: Lang): Generator<Yield, voi
 
   const setVar = (scope: Map<string, Val>, name: string, v: Val) => void scope.set(name, v);
 
+  const consts = new Set(Object.keys(host.consts ?? {}));
+  const snapshot = (scope: Map<string, Val>): [string, string][] => {
+    const out = new Map<string, string>();
+    const add = (m: Map<string, Val>) => m.forEach((v, k) => !consts.has(k) && !(v && typeof v === 'object' && !Array.isArray(v)) && out.set(k, show(v)));
+    add(globals);
+    if (scope !== globals) add(scope);
+    return [...out.entries()];
+  };
+
   function* stmt(s: Stmt, scope: Map<string, Val>): Generator<Yield, void, void> {
+    if (trace && s.k !== 'def') yield { t: 'line', line: s.line, vars: snapshot(scope) };
     yield* tick();
     try {
       switch (s.k) {
