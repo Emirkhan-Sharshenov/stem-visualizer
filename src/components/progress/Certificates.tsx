@@ -18,6 +18,8 @@ const SUBJ = [
   { id: 'chemistry', ru: 'Химия', en: 'Chemistry', color: '#30A46C' },
   { id: 'biology', ru: 'Биология', en: 'Biology', color: '#F5A524' },
   { id: 'mathematics', ru: 'Математика', en: 'Maths', color: '#8E4EC6' },
+  { id: 'astronomy', ru: 'Астрономия', en: 'Astronomy', color: '#3E63DD' },
+  { id: 'robotics', ru: 'Робототехника', en: 'Robotics', color: '#12A594' },
 ];
 const W = 2339; // A4 landscape at 200 dpi
 const H = 1654;
@@ -28,10 +30,34 @@ interface Course {
   total: number;
   done: number;
   avg: number | null;
+  /** a practical course instead of a subject and grade: its own name and line, and all of it is needed */
+  title?: { ru: string; en: string };
+  line?: { ru: string; en: string };
+  need?: number;
 }
 
+const BENCH_IDS = ['blink', 'button', 'dimmer', 'servo', 'parking', 'night', 'alarm', 'weather', 'motor'];
+const ORDER_IDS = ['nightlight', 'parking', 'weather', 'alarm', 'linebot', 'phonebot', 'arm', 'smartbot'];
+/** "Robotics basics": every workbench mission and every workshop order */
+function roboticsBasics(p: Progress): Course {
+  const bench = BENCH_IDS.filter((id) => p.labs?.[`bench-${id}`]).length;
+  const orders = ORDER_IDS.filter((id) => p.labs?.[`workshop-${id}`]).length;
+  return {
+    subject: SUBJ.find((s) => s.id === 'robotics')!,
+    grade: 0,
+    total: BENCH_IDS.length + ORDER_IDS.length,
+    done: bench + orders,
+    avg: null,
+    need: 1,
+    title: { ru: 'Основы робототехники', en: 'Robotics basics' },
+    line: { ru: `Миссии верстака: ${bench} из ${BENCH_IDS.length} · заказы мастерской: ${orders} из ${ORDER_IDS.length}`, en: `Workbench missions: ${bench} of ${BENCH_IDS.length} · workshop orders: ${orders} of ${ORDER_IDS.length}` },
+  };
+}
+const needOf = (c: Course) => c.need ?? NEED;
+const courseName = (c: Course, lang: Lang) => (c.title ? c.title[lang] : `${c.subject[lang]}, ${gradeName(c.grade, lang)}`);
+
 export function courses(p: Progress): Course[] {
-  return SUBJ.flatMap((s) =>
+  return [roboticsBasics(p), ...SUBJ.flatMap((s) =>
     [...new Set(TOPICS.filter((t) => t.subject === s.id).map((t) => t.grade))]
       .sort((a, b) => a - b)
       .map((grade) => {
@@ -45,7 +71,7 @@ export function courses(p: Progress): Course[] {
           avg: quiz.length ? Math.round((quiz.reduce((a, q) => a + q.best / q.total, 0) / quiz.length) * 100) : null,
         };
       }),
-  );
+  )];
 }
 
 /** a short stable number for the certificate, from the name, course and date */
@@ -102,10 +128,10 @@ async function drawCertificate(c: Course, name: string, lang: Lang): Promise<HTM
   g.fillText(L('освоил(а) курс', 'has completed the course'), W / 2, 940);
   g.font = serif(600, 84);
   g.fillStyle = col;
-  g.fillText(`${c.subject[lang]} · ${gradeName(c.grade, lang)}`, W / 2, 1060);
+  g.fillText(c.title ? c.title[lang] : `${c.subject[lang]} · ${gradeName(c.grade, lang)}`, W / 2, 1060);
   g.fillStyle = '#5A5D66';
   g.font = sans(500, 40);
-  g.fillText(`${L(`Понято тем: ${c.done} из ${c.total}`, `Topics understood: ${c.done} of ${c.total}`)}${c.avg !== null ? L(` · средний балл тестов ${c.avg}%`, ` · average test score ${c.avg}%`) : ''}`, W / 2, 1160);
+  g.fillText(c.line ? c.line[lang] : `${L(`Понято тем: ${c.done} из ${c.total}`, `Topics understood: ${c.done} of ${c.total}`)}${c.avg !== null ? L(` · средний балл тестов ${c.avg}%`, ` · average test score ${c.avg}%`) : ''}`, W / 2, 1160);
 
   // date, seal, number
   const date = new Date().toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -218,7 +244,7 @@ const CertModal: React.FC<{ lang: Lang; course: Course; onClose: () => void }> =
       clearTimeout(t);
     };
   }, [course, shown, lang, name]);
-  const file = `${L('Сертификат', 'Certificate')} ${course.subject[lang]} ${course.grade}.pdf`;
+  const file = `${L('Сертификат', 'Certificate')} ${course.title ? course.title[lang] : `${course.subject[lang]} ${course.grade}`}.pdf`;
   const save = () => {
     if (!pdf) return;
     try {
@@ -233,7 +259,7 @@ const CertModal: React.FC<{ lang: Lang; course: Course; onClose: () => void }> =
     const f = new File([pdf], file, { type: 'application/pdf' });
     if (navigator.canShare?.({ files: [f] })) {
       try {
-        await navigator.share({ files: [f], text: L(`Я освоил(а) курс «${course.subject.ru}, ${gradeName(course.grade, 'ru')}» в STEM Visualizer 🎓 https://${SITE}`, `I completed ${course.subject.en}, grade ${course.grade} in STEM Visualizer 🎓 https://${SITE}`) });
+        await navigator.share({ files: [f], text: L(`Я освоил(а) курс «${courseName(course, 'ru')}» в STEM Visualizer 🎓 https://${SITE}`, `I completed ${courseName(course, 'en')} in STEM Visualizer 🎓 https://${SITE}`) });
         return;
       } catch (e) {
         if ((e as Error)?.name === 'AbortError') return;
@@ -246,7 +272,7 @@ const CertModal: React.FC<{ lang: Lang; course: Course; onClose: () => void }> =
     <Dialog onClose={onClose} label={L('Сертификат', 'Certificate')} className="max-w-3xl p-4 sm:p-6 flex flex-col gap-4">
         <div className="flex items-center gap-2">
           <Award className="w-5 h-5" style={{ color: course.subject.color }} />
-          <h2 className="font-serif text-xl text-ink flex-1">{L('Сертификат', 'Certificate')}: {course.subject[lang]}, {gradeName(course.grade, lang)}</h2>
+          <h2 className="font-serif text-xl text-ink flex-1">{L('Сертификат', 'Certificate')}: {courseName(course, lang)}</h2>
           <Button variant="ghost" isIconOnly size="sm" className="w-8" onPress={() => onClose()} aria-label={L('Закрыть', 'Close')}>
             <X className="w-5 h-5" />
           </Button>
@@ -270,10 +296,10 @@ export const Certificates: React.FC<{ lang: Lang; progress: Progress }> = ({ lan
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
   const list = useMemo(() => courses(progress), [progress]);
   const [open, setOpen] = useState<Course | null>(null);
-  const ready = list.filter((c) => c.done / c.total >= NEED);
+  const ready = list.filter((c) => c.done / c.total >= needOf(c));
   // the nearest locked courses, so there is always a goal in sight
   const near = list
-    .filter((c) => c.done / c.total < NEED && c.done > 0)
+    .filter((c) => c.done / c.total < needOf(c) && c.done > 0)
     .sort((a, b) => b.done / b.total - a.done / a.total)
     .slice(0, Math.max(0, 4 - ready.length));
   const shown = [...ready, ...near];
@@ -284,20 +310,18 @@ export const Certificates: React.FC<{ lang: Lang; progress: Progress }> = ({ lan
       {shown.length ? (
         <div className="mt-3 grid sm:grid-cols-2 gap-2">
           {shown.map((c) => {
-            const ok = c.done / c.total >= NEED;
-            const left = Math.ceil(c.total * NEED) - c.done;
+            const ok = c.done / c.total >= needOf(c);
+            const left = Math.ceil(c.total * needOf(c)) - c.done;
             return (
-              <button key={`${c.subject.id}${c.grade}`} onClick={() => ok && setOpen(c)} className={`text-left rounded-xl border p-3 flex items-center gap-3 ${ok ? 'border-line hover:border-accent cursor-pointer lift' : 'border-line cursor-default'}`}>
+              <button key={`${c.subject.id}${c.grade}${c.title ? 'x' : ''}`} onClick={() => ok && setOpen(c)} className={`text-left rounded-xl border p-3 flex items-center gap-3 ${ok ? 'border-line hover:border-accent cursor-pointer lift' : 'border-line cursor-default'}`}>
                 <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: c.subject.color + (ok ? '' : '22'), color: ok ? '#fff' : c.subject.color }}>
                   {ok ? <Award className="w-5 h-5" /> : <Lock className="w-4 h-4" />}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium text-ink">
-                    {c.subject[lang]}, {gradeName(c.grade, lang)}
-                  </span>
-                  <span className="block text-xs text-ink-2">{ok ? L('Получить сертификат →', 'Get the certificate →') : L(`ещё ${left} ${left === 1 ? 'тема' : left < 5 ? 'темы' : 'тем'}`, `${left} more topic${left === 1 ? '' : 's'}`)}</span>
+                  <span className="block text-sm font-medium text-ink">{courseName(c, lang)}</span>
+                  <span className="block text-xs text-ink-2">{ok ? L('Получить сертификат →', 'Get the certificate →') : c.title ? L(`ещё ${left} из ${c.total}: миссии верстака и заказы мастерской`, `${left} of ${c.total} to go: workbench missions and workshop orders`) : L(`ещё ${left} ${left === 1 ? 'тема' : left < 5 ? 'темы' : 'тем'}`, `${left} more topic${left === 1 ? '' : 's'}`)}</span>
                   <span className="mt-1.5 block h-1 rounded-full bg-muted overflow-hidden">
-                    <span className="block h-full" style={{ width: `${Math.min(100, (c.done / c.total / NEED) * 100)}%`, background: c.subject.color }} />
+                    <span className="block h-full" style={{ width: `${Math.min(100, (c.done / c.total / needOf(c)) * 100)}%`, background: c.subject.color }} />
                   </span>
                 </span>
               </button>

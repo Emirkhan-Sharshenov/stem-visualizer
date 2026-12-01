@@ -9,45 +9,130 @@ import type { PinKind, T2 } from './types';
 type Lang = 'ru' | 'en';
 const t = (ru: string, en: string): T2 => ({ ru, en });
 
-/* ---------- the board ---------- */
+/* ---------- the board on the bench: an Uno, a Nano or an ESP32, laid out from their 3D-model headers ---------- */
 
-export const S = 52; // px per cm
+export type BenchBoardId = 'uno' | 'nano' | 'esp32';
+interface Profile {
+  id: BenchBoardId;
+  title: string;
+  color: string;
+  /** the pin that gives the 5 V rail */
+  v5: string[];
+  sda: string;
+  scl: string;
+  analog: Set<string>;
+  pwm: Set<string>;
+  maxPin: number;
+  consts: Record<string, number>;
+  led: number;
+  canon: (n: string) => string;
+  isDigital: (n: string) => boolean;
+  numOf: (n: string) => number;
+  nameOf: (k: number) => string;
+  /** how a pin is written in a program: a number or a constant like A0 */
+  prog: (n: string) => string;
+}
+const unoLike = (id: BenchBoardId, title: string, analogN: number, color: string): Profile => ({
+  id,
+  title,
+  color,
+  v5: ['5V'],
+  sda: 'A4',
+  scl: 'A5',
+  analog: new Set(Array.from({ length: analogN }, (_, i) => `A${i}`)),
+  pwm: new Set(['D3', 'D5', 'D6', 'D9', 'D10', 'D11']),
+  maxPin: 13 + analogN,
+  consts: Object.fromEntries(Array.from({ length: analogN }, (_, i) => [`A${i}`, 14 + i])),
+  led: 13,
+  canon: (n) => n.replace('~', '').replace('TX→1', 'D1').replace('RX←0', 'D0').replace('RX0', 'D0').replace('TX1', 'D1').replace('3.3V', '3V3').replace('VIN', 'Vin'),
+  // A6 and A7 of the Nano are analog-only
+  isDigital: (n) => /^D\d+$/.test(n) || (/^A[0-5]$/.test(n)),
+  numOf: (n) => (n.startsWith('A') ? 14 + Number(n.slice(1)) : Number(n.slice(1))),
+  nameOf: (k) => (k >= 14 ? `A${k - 14}` : `D${k}`),
+  prog: (n) => (n.startsWith('A') ? n : n.slice(1)),
+});
+const ESP_ANALOG = ['D36', 'D39', 'D34', 'D35', 'D32', 'D33'];
+const PROFILES: Record<BenchBoardId, Profile> = {
+  uno: unoLike('uno', 'Arduino Uno', 6, '#00838F'),
+  nano: unoLike('nano', 'Arduino Nano', 8, '#0B5EA8'),
+  esp32: {
+    id: 'esp32',
+    title: 'ESP32 DevKit',
+    color: '#1A1B22',
+    v5: ['Vin'],
+    sda: 'D21',
+    scl: 'D22',
+    analog: new Set(ESP_ANALOG),
+    // every output pin can do PWM; 34–39 are inputs only
+    pwm: new Set(Array.from({ length: 34 }, (_, i) => `D${i}`)),
+    maxPin: 39,
+    consts: Object.fromEntries(ESP_ANALOG.map((n, i) => [`A${i}`, Number(n.slice(1))])),
+    led: 2,
+    canon: (n) => n.replace('TX0', 'D1').replace('RX0', 'D3').replace(/^VP$/, 'D36').replace(/^VN$/, 'D39').replace('VIN', 'Vin'),
+    isDigital: (n) => /^D\d+$/.test(n),
+    numOf: (n) => Number(n.slice(1)),
+    nameOf: (k) => `D${k}`,
+    prog: (n) => n.slice(1),
+  },
+};
+export let BENCH: Profile = PROFILES.uno;
+export let S = 52; // px per cm
 export const BX = 30;
-export const BY = 200;
-const UNO = BOARDS.find((b) => b.id === 'uno')!;
-export const BW = UNO.model.pcb!.w * S;
-export const BD = UNO.model.pcb!.d * S;
+export let BY = 200;
+export let BW = 0;
+export let BD = 0;
 export type BoardPin = { id: string; name: string; label: string; kind: PinKind; x: number; y: number; top: boolean };
-const canon = (n: string) => n.replace('~', '').replace('TX→1', 'D1').replace('RX←0', 'D0').replace('3.3V', '3V3');
-export const BOARD_PINS: BoardPin[] = UNO.model.headers
-  .filter((h) => h.style === 'female')
-  .flatMap((h) =>
-    h.pins.map((p, i) => {
-      const x = h.x + (i - (h.pins.length - 1) / 2) * 0.254;
-      return { id: '', name: canon(p[0]), label: p[0], kind: p[1], x: BX + (x + UNO.model.pcb!.w / 2) * S, y: BY + (h.z + UNO.model.pcb!.d / 2) * S, top: h.z < 0 };
-    }),
-  )
-  .filter((p) => p.kind !== 'nc')
-  .map((p, i) => ({ ...p, id: `B:${p.name}#${i}` }));
+export let BOARD_PINS: BoardPin[] = [];
+export let PWM = BENCH.pwm;
+
+/** puts a board on the bench; everything below reads the current one */
+export function setBenchBoard(id: BenchBoardId) {
+  BENCH = PROFILES[id];
+  PWM = BENCH.pwm;
+  const item = BOARDS.find((b) => b.id === id)!;
+  const pcb = item.model.pcb!;
+  S = 360 / pcb.w;
+  BW = pcb.w * S;
+  BD = pcb.d * S;
+  BY = Math.round(340 - BD / 2);
+  BOARD_PINS = item.model.headers
+    .filter((h) => h.style !== 'male') // the Uno's ICSP header is not for the bench
+    .flatMap((h) =>
+      h.pins.map((p, i) => {
+        const off = (i - (h.pins.length - 1) / 2) * 0.254;
+        const x = h.along === 'x' ? h.x + off : h.x;
+        const z = h.along === 'x' ? h.z : h.z + off;
+        return { id: '', name: BENCH.canon(p[0]), label: p[0], kind: p[1], x: BX + (x + pcb.w / 2) * S, y: BY + (z + pcb.d / 2) * S, top: z < 0 };
+      }),
+    )
+    .filter((p) => p.kind !== 'nc')
+    .map((p, i) => ({ ...p, id: `B:${p.name}#${i}` }));
+}
+setBenchBoard('uno');
+export const BENCH_BOARDS: BenchBoardId[] = ['uno', 'nano', 'esp32'];
+export const benchTitle = (id: BenchBoardId) => PROFILES[id].title;
+
 export const pinName = (id: string) => id.slice(2).split('#')[0];
-export const PWM = new Set(['D3', 'D5', 'D6', 'D9', 'D10', 'D11']);
-export const isDigital = (n?: string) => !!n && (/^D\d+$/.test(n) || /^A\d$/.test(n));
-export const isAnalog = (n?: string) => !!n && /^A\d$/.test(n);
+export const isDigital = (n?: string) => !!n && BENCH.isDigital(n);
+export const isAnalog = (n?: string) => !!n && BENCH.analog.has(n);
 const isPower = (n: string) => n === '5V' || n === '3V3' || n === 'Vin' || n === 'IOREF';
+const is5V = (n?: string) => !!n && BENCH.v5.includes(n);
 /** SDA/SCL on the Uno are the same wires as A4/A5 */
-const same = (n: string) => (n === 'SDA' ? 'A4' : n === 'SCL' ? 'A5' : n);
-/** pin numbers as a program sees them: D0–D13 → 0–13, A0–A5 → 14–19 */
-export const pinNum = (n: string) => (n.startsWith('A') ? 14 + Number(n.slice(1)) : Number(n.slice(1)));
-export const numName = (k: number) => (k >= 14 ? `A${k - 14}` : `D${k}`);
+const same = (n: string) => (n === 'SDA' ? BENCH.sda : n === 'SCL' ? BENCH.scl : n);
+/** pin numbers as a program sees them */
+export const pinNum = (n: string) => (/^[DA]\d+$/.test(n) ? BENCH.numOf(n) : 99);
+export const numName = (k: number) => BENCH.nameOf(k);
 
 /* ---------- parts ---------- */
 
-export type CompType = 'led' | 'button' | 'pot' | 'ldr' | 'pir' | 'dht' | 'sonar' | 'servo' | 'buzzer' | 'motor' | 'relay' | 'lcd';
+export type CompType = 'led' | 'rgb' | 'button' | 'joy' | 'pot' | 'ldr' | 'pir' | 'dht' | 'sonar' | 'servo' | 'buzzer' | 'motor' | 'relay' | 'lcd';
 export type Comp = { id: string; type: CompType; x: number; y: number };
 export type Wire = { a: string; b: string };
 
 export const COMP: Record<CompType, { name: T2; group: 'in' | 'out' | 'motion'; hint: T2; w: number; h: number; pins: { id: string; label: string; x: number }[] }> = {
   led: { name: t('Светодиод', 'LED'), group: 'out', hint: t('«+» на цифровой вывод (с ~ — можно менять яркость), «−» на GND. Резистор уже стоит.', '“+” to a digital pin (one with ~ can dim), “−” to GND. The resistor is built in.'), w: 70, h: 110, pins: [{ id: 'a', label: '+', x: 22 }, { id: 'k', label: '−', x: 48 }] },
+  rgb: { name: t('RGB-светодиод', 'RGB LED'), group: 'out', hint: t('R, G, B — на три вывода с ШИМ (~), «−» на GND. Смешивай цвета: analog_write(R, 255) — красный.', 'R, G, B to three PWM pins (~), “−” to GND. Mix colours: analog_write(R, 255) is red.'), w: 110, h: 110, pins: [{ id: 'r', label: 'R', x: 22 }, { id: 'k', label: '−', x: 45 }, { id: 'g', label: 'G', x: 68 }, { id: 'b', label: 'B', x: 91 }] },
+  joy: { name: t('Джойстик', 'Joystick'), group: 'in', hint: t('GND, +5V, VRx и VRy — на два аналоговых входа, SW — на цифровой (INPUT_PULLUP). Центр ≈ 512.', 'GND, +5V, VRx and VRy to two analog inputs, SW to a digital pin (INPUT_PULLUP). Centre ≈ 512.'), w: 150, h: 120, pins: [{ id: 'g', label: 'GND', x: 15 }, { id: 'v', label: '+5V', x: 45 }, { id: 'x', label: 'VRx', x: 75 }, { id: 'y', label: 'VRy', x: 105 }, { id: 's', label: 'SW', x: 135 }] },
   button: { name: t('Кнопка', 'Button'), group: 'in', hint: t('Один вывод на цифровой, другой на GND. В коде — INPUT_PULLUP, нажата = 0.', 'One leg to a digital pin, the other to GND. In code use INPUT_PULLUP; pressed reads 0.'), w: 80, h: 80, pins: [{ id: '1', label: '1', x: 22 }, { id: '2', label: '2', x: 58 }] },
   pot: { name: t('Потенциометр', 'Potentiometer'), group: 'in', hint: t('Края на 5V и GND, средний на аналоговый A0–A5. Даёт 0–1023.', 'Ends to 5V and GND, the middle to an analog pin A0–A5. Gives 0–1023.'), w: 90, h: 100, pins: [{ id: 'v', label: '5V', x: 20 }, { id: 'w', label: 'OUT', x: 45 }, { id: 'g', label: 'GND', x: 70 }] },
   ldr: { name: t('Датчик света', 'Light sensor'), group: 'in', hint: t('VCC на 5V, GND на GND, AO на аналоговый. Светлее — больше число.', 'VCC to 5V, GND to GND, AO to an analog pin. Brighter gives a bigger number.'), w: 90, h: 80, pins: [{ id: 'v', label: 'VCC', x: 20 }, { id: 'g', label: 'GND', x: 45 }, { id: 'o', label: 'AO', x: 70 }] },
@@ -117,16 +202,25 @@ export function analyse(comps: Comp[], wires: Wire[], lang: Lang): Analysis {
   const on = (n?: string) => (n ? L(`на ${n}`, `on ${n}`) : '');
   comps.forEach((c) => {
     const g = (pid: string) => at[`${c.id}:${pid}`];
-    const power = (pid: string, label = 'VCC') => need(g(pid) === '5V' || g(pid) === '3V3', `${label} → ${g(pid)}`, L(`${label} — на 5V`, `${label} to 5V`));
+    const v5 = BENCH.v5[0];
+    const power = (pid: string, label = 'VCC') => need(is5V(g(pid)) || g(pid) === '3V3', `${label} → ${g(pid)}`, L(`${label} — на ${v5}`, `${label} to ${v5}`));
     const gnd = (pid: string) => need(g(pid) === 'GND', 'GND ✓', L('GND — на GND', 'GND to GND'));
     const dig = (pid: string, label: string) => need(isDigital(g(pid)), `${label} ${on(g(pid))}`, L(`${label} — на цифровой вывод`, `${label} to a digital pin`));
-    const ana = (pid: string, label: string) => need(isAnalog(g(pid)), `${label} ${on(g(pid))}`, L(`${label} — на аналоговый A0–A5`, `${label} to an analog pin A0–A5`));
+    const ana = (pid: string, label: string) => need(isAnalog(g(pid)), `${label} ${on(g(pid))}`, L(`${label} — на аналоговый вход (${[...BENCH.analog].slice(0, 3).join(', ')}…)`, `${label} to an analog input (${[...BENCH.analog].slice(0, 3).join(', ')}…)`));
     let list: Check[] = [];
     const sig: string[] = [];
     switch (c.type) {
       case 'led':
         list = [dig('a', '«+»'), need(g('k') === 'GND', L('«−» на GND', '“−” on GND'), L('«−» — на GND', '“−” to GND'))];
         sig.push('a');
+        break;
+      case 'rgb':
+        list = [dig('r', 'R'), dig('g', 'G'), dig('b', 'B'), need(g('k') === 'GND', L('«−» на GND', '“−” on GND'), L('«−» — на GND', '“−” to GND')), need(new Set([g('r'), g('g'), g('b')]).size === 3 || !g('r'), L('три разных вывода', 'three different pins'), L('R, G, B — на разные выводы', 'R, G, B on different pins'))];
+        sig.push('r', 'g', 'b');
+        break;
+      case 'joy':
+        list = [gnd('g'), power('v', '+5V'), ana('x', 'VRx'), need(isAnalog(g('y')) && g('y') !== g('x'), `VRy ${on(g('y'))}`, L('VRy — на другой аналоговый', 'VRy to another analog input')), dig('s', 'SW')];
+        sig.push('x', 'y', 's');
         break;
       case 'buzzer':
         list = [dig('p', '«+»'), need(g('n') === 'GND', L('«−» на GND', '“−” on GND'), L('«−» — на GND', '“−” to GND'))];
@@ -140,7 +234,7 @@ export function analyse(comps: Comp[], wires: Wire[], lang: Lang): Analysis {
       }
       case 'pot': {
         const ends = [g('v'), g('g')];
-        list = [need(ends.includes('5V') && ends.includes('GND'), L('края на 5V и GND', 'ends on 5V and GND'), L('крайние — на 5V и GND', 'the outer legs to 5V and GND')), ana('w', 'OUT')];
+        list = [need(ends.some((x) => is5V(x) || x === '3V3') && ends.includes('GND'), L(`края на ${ends.find((x) => x !== 'GND')} и GND`, `ends on ${ends.find((x) => x !== 'GND')} and GND`), L(`крайние — на ${v5} и GND`, `the outer legs to ${v5} and GND`)), ana('w', 'OUT')];
         sig.push('w');
         break;
       }
@@ -157,7 +251,7 @@ export function analyse(comps: Comp[], wires: Wire[], lang: Lang): Analysis {
         sig.push('d');
         break;
       case 'servo':
-        list = [gnd('g'), need(g('v') === '5V', '5V ✓', L('питание — на 5V', 'power to 5V')), dig('s', 'SIG')];
+        list = [gnd('g'), need(is5V(g('v')), `${v5} ✓`, L(`питание — на ${v5}`, `power to ${v5}`)), dig('s', 'SIG')];
         sig.push('s');
         break;
       case 'sonar':
@@ -173,7 +267,7 @@ export function analyse(comps: Comp[], wires: Wire[], lang: Lang): Analysis {
         sig.push('i');
         break;
       case 'lcd':
-        list = [gnd('g'), power('v'), need(g('d') === 'A4', 'SDA → A4', L('SDA — на A4 (или SDA)', 'SDA to A4 (or SDA)')), need(g('c') === 'A5', 'SCL → A5', L('SCL — на A5 (или SCL)', 'SCL to A5 (or SCL)'))];
+        list = [gnd('g'), power('v'), need(g('d') === BENCH.sda, `SDA → ${BENCH.sda}`, L(`SDA — на ${BENCH.sda}`, `SDA to ${BENCH.sda}`)), need(g('c') === BENCH.scl, `SCL → ${BENCH.scl}`, L(`SCL — на ${BENCH.scl}`, `SCL to ${BENCH.scl}`))];
         break;
     }
     checks[c.id] = list;
@@ -193,11 +287,7 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
       py: L('# Подключи детали — и здесь появится программа для твоей схемы.\n# Или напиши свою: команды — в справке под редактором.\n', '# Wire up some parts and a program for your circuit appears here.\n# Or write your own: the commands are listed under the editor.\n'),
       cpp: L('// Подключи детали — и здесь появится скетч для Arduino IDE.', '// Wire up some parts and a sketch for the Arduino IDE appears here.'),
     };
-  const n = (c: Comp, p: string) => pinNum(an.at[`${c.id}:${p}`]!);
-  const pname = (c: Comp, p: string) => {
-    const k = n(c, p);
-    return k >= 14 ? `A${k - 14}` : String(k);
-  };
+  const pname = (c: Comp, p: string) => BENCH.prog(an.at[`${c.id}:${p}`]!);
   const first = (type: CompType) => ok.find((c) => c.type === type);
   const led = first('led');
   const btn = first('button');
@@ -211,6 +301,8 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
   const motor = first('motor');
   const relay = first('relay');
   const lcd = first('lcd');
+  const rgb = first('rgb');
+  const joy = first('joy');
   const knob = pot ?? ldr;
   const knobPin = pot ? 'w' : 'o';
   const py: string[] = [];
@@ -234,6 +326,8 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
   if (motor) (py.push(`IN1 = ${pname(motor, 'a')}`, `IN2 = ${pname(motor, 'b')}`), ch.push(`const int IN1 = ${pname(motor, 'a')}, IN2 = ${pname(motor, 'b')};`), cs.push('  pinMode(IN1, OUTPUT);', '  pinMode(IN2, OUTPUT);'));
   if (relay) (py.push(`RELAY = ${pname(relay, 'i')}`, 'pin_mode(RELAY, OUTPUT)'), ch.push(`const int RELAY = ${pname(relay, 'i')};`), cs.push('  pinMode(RELAY, OUTPUT);'));
   if (lcd) cs.push('  lcd.init();', '  lcd.backlight();');
+  if (rgb) (py.push(`R = ${pname(rgb, 'r')}`, `G = ${pname(rgb, 'g')}`, `B = ${pname(rgb, 'b')}`), ch.push(`const int R = ${pname(rgb, 'r')}, G = ${pname(rgb, 'g')}, B = ${pname(rgb, 'b')};`));
+  if (joy) (py.push(`JX = ${pname(joy, 'x')}`, `JY = ${pname(joy, 'y')}`, `JSW = ${pname(joy, 's')}`, 'pin_mode(JSW, INPUT_PULLUP)'), ch.push(`const int JX = ${pname(joy, 'x')}, JY = ${pname(joy, 'y')}, JSW = ${pname(joy, 's')};`), cs.push('  pinMode(JSW, INPUT_PULLUP);'));
   cs.push('  Serial.begin(9600);');
 
   // read the inputs
@@ -241,6 +335,7 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
   if (sonar) (pyLoop.push('cm = distance(TRIG, ECHO)'), cl.push('  digitalWrite(TRIG, HIGH); delayMicroseconds(10); digitalWrite(TRIG, LOW);', '  float cm = pulseIn(ECHO, HIGH, 30000) * 0.0343 / 2;'));
   if (pir) (pyLoop.push('motion = digital_read(PIR)'), cl.push('  int motion = digitalRead(PIR);'));
   if (dht) (pyLoop.push('temp = temperature(DHT)', 'hum = humidity(DHT)'), cl.push('  float temp = dht.readTemperature();', '  float hum = dht.readHumidity();'));
+  if (joy) (pyLoop.push('jx = analog_read(JX)', 'jy = analog_read(JY)', 'click = digital_read(JSW) == LOW'), cl.push('  int jx = analogRead(JX), jy = analogRead(JY);', '  bool click = digitalRead(JSW) == LOW;'));
   if (btn) (pyLoop.push('pressed = digital_read(BTN) == LOW   # ' + L('нажата — LOW', 'pressed reads LOW')), cl.push('  bool pressed = digitalRead(BTN) == LOW;'));
   // drive the outputs
   if (led) {
@@ -250,8 +345,14 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
     else if (sonar) (pyLoop.push('digital_write(LED, HIGH if cm < 20 else LOW)'), cl.push('  digitalWrite(LED, cm < 20);'));
     else (pyLoop.push(`digital_write(LED, (millis() // 500) % 2)   # ${L('мигаем', 'blink')}`), cl.push('  digitalWrite(LED, (millis() / 500) % 2);'));
   }
+  if (rgb) {
+    if (joy) (pyLoop.push('analog_write(R, jx // 4)', 'analog_write(G, jy // 4)', 'analog_write(B, 255 if click else 0)'), cl.push('  analogWrite(R, jx / 4); analogWrite(G, jy / 4); analogWrite(B, click ? 255 : 0);'));
+    else if (knob) (pyLoop.push('analog_write(R, value // 4)', 'analog_write(G, 255 - value // 4)', 'analog_write(B, 0)'), cl.push('  analogWrite(R, value / 4); analogWrite(G, 255 - value / 4); analogWrite(B, 0);'));
+    else (pyLoop.push(`phase = (millis() // 700) % 3          # ${L('красный, зелёный, синий по очереди', 'red, green, blue in turn')}`, 'analog_write(R, 255 if phase == 0 else 0)', 'analog_write(G, 255 if phase == 1 else 0)', 'analog_write(B, 255 if phase == 2 else 0)'), cl.push('  int phase = (millis() / 700) % 3;', '  analogWrite(R, phase == 0 ? 255 : 0); analogWrite(G, phase == 1 ? 255 : 0); analogWrite(B, phase == 2 ? 255 : 0);'));
+  }
   if (servo) {
-    if (knob) (pyLoop.push('servo_write(SERVO, value * 180 // 1023)'), cl.push('  servo.write(map(value, 0, 1023, 0, 180));'));
+    if (joy) (pyLoop.push('servo_write(SERVO, jx * 180 // 1023)'), cl.push('  servo.write(map(jx, 0, 1023, 0, 180));'));
+    else if (knob) (pyLoop.push('servo_write(SERVO, value * 180 // 1023)'), cl.push('  servo.write(map(value, 0, 1023, 0, 180));'));
     else if (sonar) (pyLoop.push('servo_write(SERVO, min(180, cm * 2))'), cl.push('  servo.write(min(180, (int)(cm * 2)));'));
     else (pyLoop.push('servo_write(SERVO, 90 + 80 * sin(millis() / 10))'), cl.push('  servo.write(90 + 80 * sin(millis() / 600.0));'));
   }
@@ -277,12 +378,12 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
     else (pyLoop.push('tone(BUZZ, 880, 100)', 'delay(900)'), cl.push('  tone(BUZZ, 880, 100); delay(900);'));
   }
   // report to the serial monitor
-  const show = sonar ? 'cm' : dht ? 'temp' : knob ? 'value' : pir ? 'motion' : btn ? 'pressed' : null;
+  const show = sonar ? 'cm' : dht ? 'temp' : knob ? 'value' : joy ? 'jx, jy' : pir ? 'motion' : btn ? 'pressed' : null;
   if (show) {
     // every tenth pass, so the monitor stays readable
     py.push('n = 0');
     pyLoop.push('n += 1', 'if n % 10 == 0:', `    print(${show})`);
-    cl.push(`  Serial.println(${show});`);
+    cl.push(`  Serial.println(${show === 'jx, jy' ? 'jx' : show});`);
   }
   pyLoop.push('delay(50)');
   cl.push('  delay(50);');
@@ -302,6 +403,9 @@ export interface Inputs {
   motion: boolean;
   temp: number;
   hum: number;
+  joyX: number;
+  joyY: number;
+  joyPressed: boolean;
 }
 
 export interface BoardState {
@@ -380,14 +484,14 @@ export class BoardSim {
     return this.an.signal[numName(k)];
   }
   private pin(v: Val, line: number): number {
-    if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 19) return v;
-    throw new PyError(this.L(`Нет такого вывода: ${fmtVal(v)}. Цифровые 0–13, аналоговые A0–A5`, `No such pin: ${fmtVal(v)}. Digital 0–13, analog A0–A5`), line);
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= BENCH.maxPin) return v;
+    throw new PyError(this.L(`Нет такого вывода у ${BENCH.title}: ${fmtVal(v)}`, `${BENCH.title} has no pin ${fmtVal(v)}`), line);
   }
 
   private host() {
     const num = (v: Val) => (typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0);
     return {
-      consts: { HIGH: 1, LOW: 0, OUTPUT: 'OUTPUT', INPUT: 'INPUT', INPUT_PULLUP: 'INPUT_PULLUP', A0: 14, A1: 15, A2: 16, A3: 17, A4: 18, A5: 19, LED_BUILTIN: 13 } as Record<string, Val>,
+      consts: { HIGH: 1, LOW: 0, OUTPUT: 'OUTPUT', INPUT: 'INPUT', INPUT_PULLUP: 'INPUT_PULLUP', ...BENCH.consts, LED_BUILTIN: BENCH.led } as Record<string, Val>,
       acts: new Set(['delay']),
       fns: {
         pin_mode: (a: Val[], line: number) => {
@@ -396,7 +500,7 @@ export class BoardSim {
         },
         digital_write: (a: Val[], line: number) => {
           const k = this.pin(a[0], line);
-          if (!this.on(k) && k !== 13) this.warn(`dw${k}`, this.L(`К выводу ${numName(k)} ничего не подключено`, `Nothing is wired to ${numName(k)}`));
+          if (!this.on(k) && k !== BENCH.led) this.warn(`dw${k}`, this.L(`К выводу ${numName(k)} ничего не подключено`, `Nothing is wired to ${numName(k)}`));
           this.st.digital.set(k, num(a[1]) ? 1 : 0);
           this.st.pwm.delete(k);
           return null;
@@ -407,6 +511,7 @@ export class BoardSim {
           const mode = this.st.modes.get(k);
           if (s?.comp.type === 'button') return this.inputs.pressed[s.comp.id] ? 0 : mode === 'INPUT_PULLUP' ? 1 : Math.random() < 0.5 ? 1 : 0;
           if (s?.comp.type === 'pir') return this.inputs.motion ? 1 : 0;
+          if (s?.comp.type === 'joy') return this.inputs.joyPressed ? 0 : mode === 'INPUT_PULLUP' ? 1 : Math.random() < 0.5 ? 1 : 0;
           if (this.st.digital.has(k)) return this.st.digital.get(k)!;
           if (mode === 'INPUT_PULLUP') return 1;
           // a pin with nothing on it "floats" and reads noise
@@ -415,11 +520,12 @@ export class BoardSim {
         },
         analog_read: (a: Val[], line: number) => {
           let k = this.pin(a[0], line);
-          if (k < 6 && !this.on(k)) k += 14; // analog_read(0) means A0
+          if (BENCH.id !== 'esp32' && k < 8 && !this.on(k)) k += 14; // analog_read(0) means A0
           const s = this.on(k);
-          if (k < 14) throw new PyError(this.L('analog_read работает только с A0–A5', 'analog_read only works on A0–A5'), line);
+          if (!isAnalog(numName(k))) throw new PyError(this.L(`analog_read работает только с аналоговыми входами: ${[...BENCH.analog].join(', ')}`, `analog_read only works on the analog inputs: ${[...BENCH.analog].join(', ')}`), line);
           if (s?.comp.type === 'pot') return Math.round(this.inputs.knob);
           if (s?.comp.type === 'ldr') return Math.round(this.inputs.light);
+          if (s?.comp.type === 'joy') return Math.round(s.pin === 'x' ? this.inputs.joyX : this.inputs.joyY);
           this.warn(`ar${k}`, this.L(`К ${numName(k)} ничего не подключено — шум`, `Nothing on ${numName(k)}: noise`));
           return 300 + Math.round(Math.random() * 400);
         },
@@ -427,7 +533,7 @@ export class BoardSim {
           const k = this.pin(a[0], line);
           const v = Math.max(0, Math.min(255, Math.round(num(a[1]))));
           if (!PWM.has(numName(k))) {
-            this.warn(`pw${k}`, this.L(`У ${numName(k)} нет ШИМ — он только включается и выключается. ШИМ: ~3, 5, 6, 9, 10, 11`, `${numName(k)} has no PWM: it only switches on and off. PWM: ~3, 5, 6, 9, 10, 11`));
+            this.warn(`pw${k}`, this.L(`У ${numName(k)} нет ШИМ — он только включается и выключается.`, `${numName(k)} has no PWM: it only switches on and off.`));
             this.st.digital.set(k, v >= 128 ? 1 : 0);
             this.st.pwm.delete(k);
           } else {
@@ -479,7 +585,7 @@ export class BoardSim {
         lcd_print: (a: Val[]) => {
           const row = num(a[0]) ? 1 : 0;
           const text = fmtVal(a[1] ?? '').slice(0, 16);
-          if (!this.comps.some((c) => c.type === 'lcd' && this.an.valid[c.id])) this.warn('lcd', this.L('Экран не подключён (GND, 5V, SDA → A4, SCL → A5)', 'The screen is not wired (GND, 5V, SDA → A4, SCL → A5)'));
+          if (!this.comps.some((c) => c.type === 'lcd' && this.an.valid[c.id])) this.warn('lcd', this.L(`Экран не подключён (GND, питание, SDA → ${BENCH.sda}, SCL → ${BENCH.scl})`, `The screen is not wired (GND, power, SDA → ${BENCH.sda}, SCL → ${BENCH.scl})`));
           this.st.lcd[row] = text;
           return null;
         },

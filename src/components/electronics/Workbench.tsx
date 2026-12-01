@@ -1,8 +1,13 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
-import { CircleCheck, CircleX, Code2, Hand, Maximize2, Minimize2, Play, Plus, RotateCcw, Square, Star, Trash2, Wand2 } from 'lucide-react';
+import { CircleCheck, CircleX, Code2, Hand, Share2, Usb, Maximize2, Minimize2, Play, Plus, RotateCcw, Square, Star, Trash2, Wand2 } from 'lucide-react';
 import { progress } from '../../lib/progress';
-import { analyse, API, autoProgram, BD, BoardSim, BOARD_PINS, BW, BX, BY, Comp, COMP, CompType, Inputs, pinName, pinNum, PWM, Wire } from './bench';
+import { readLabIntent } from '../../lib/labTasks';
+import { askMentor, explainError } from '../../lib/codeHelp';
+import { deleteSaved, listSaved, loadSaved, Project, readShared, saveProject, shareLink, takeSharedFromSession } from './projects';
+
+const RealBoardPanel = lazy(() => import('./RealBoardPanel'));
+import { analyse, API, autoProgram, BD, BENCH, BENCH_BOARDS, BenchBoardId, benchTitle, BoardSim, BOARD_PINS, BW, BX, BY, Comp, COMP, CompType, Inputs, pinNum, PWM, setBenchBoard, Wire } from './bench';
 import type { T2 } from './types';
 
 type Lang = 'ru' | 'en';
@@ -170,6 +175,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [full, setFull] = useState(false);
   const [hoverPin, setHoverPin] = useState<string | null>(null);
   const [codeTab, setCodeTab] = useState<'py' | 'cpp'>('py');
+  const [real, setReal] = useState(false);
   const [custom, setCustom] = useState(false);
   const [code, setCode] = useState('');
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -180,7 +186,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
       return {};
     }
   });
-  const inputs = useRef<Inputs>({ pressed: {}, knob: 600, light: 700, hand: 80, motion: false, temp: 24, hum: 45 });
+  const inputs = useRef<Inputs>({ pressed: {}, knob: 600, light: 700, hand: 80, motion: false, temp: 24, hum: 45, joyX: 512, joyY: 512, joyPressed: false });
   const [inp, setInp] = useState(inputs.current);
   const setInput = (patch: Partial<Inputs>) => {
     inputs.current = { ...inputs.current, ...patch };
@@ -194,7 +200,10 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
   const svg = useRef<SVGSVGElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const con = useRef<HTMLDivElement>(null);
-  const an = useMemo(() => analyse(comps, wires, lang), [comps, wires, lang]);
+  // the board on the bench: missions use the Uno, free build can take a Nano or an ESP32
+  const [board, setBoard] = useState<BenchBoardId>('uno');
+  useMemo(() => setBenchBoard(board), [board]);
+  const an = useMemo(() => analyse(comps, wires, lang), [comps, wires, lang, board]);
   const auto = useMemo(() => autoProgram(comps, an, lang), [comps, an, lang]);
   const running = sim.current?.st.status === 'run';
 
@@ -212,6 +221,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     stopSim();
     sim.current = null;
     setMid(id);
+    if (id !== 'free') setBoard('uno');
     setComps(layout(m.parts));
     setWires([]);
     setFrom(null);
@@ -220,6 +230,20 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     setCustom(!!saved);
     if (saved) setCode(saved);
   };
+
+  // a teacher's task opens its mission directly
+  useEffect(() => {
+    const it = readLabIntent('electronics');
+    if (it?.tab === 'bench' && it.item && MISSIONS.some((m) => m.id === it.item)) pick(it.item);
+    // a project shared as a link
+    const shared = takeSharedFromSession();
+    if (shared)
+      void readShared(shared).then((pr) => {
+        if (pr) openProject(pr, L('Проект из ссылки открыт. Нажми «Запустить».', 'The shared project is open. Press Run.'));
+        else setResult({ ok: false, text: L('Ссылка на проект повреждена.', 'The project link is broken.') });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // the simulation loop
   useEffect(() => {
@@ -288,6 +312,40 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
       progress.recordLab(`bench-${mission.id}`);
       setResult({ ok: true, text: L('Миссия выполнена! ★ Можешь менять код и схему дальше — или переходи к следующей.', 'Mission complete! ★ Keep changing the code and circuit, or move on to the next one.') });
     }
+  };
+
+  /* projects: save in this browser, share as a link */
+  const [saved, setSaved] = useState(listSaved);
+  const [pname, setPname] = useState('');
+  const openProject = (pr: Project, note?: string) => {
+    sim.current?.stop();
+    sim.current = null;
+    setMid('free');
+    setBoard(pr.board);
+    setBenchBoard(pr.board);
+    setComps(pr.comps);
+    setWires(pr.wires);
+    setCustom(pr.custom);
+    if (pr.custom) setCode(pr.code);
+    setFrom(null);
+    if (note) setResult({ ok: true, text: note });
+  };
+  const current = (): Project => ({ board, comps, wires, code, custom });
+  const share = async () => {
+    try {
+      const url = await shareLink(current());
+      await navigator.clipboard?.writeText(url);
+      setResult({ ok: true, text: L('Ссылка на проект скопирована — отправь её другу или учителю. По ней откроется твоя схема с программой.', 'A link to the project is copied: send it to a friend or teacher. It opens your circuit with its program.') });
+    } catch {
+      setResult({ ok: false, text: L('Не получилось скопировать ссылку.', 'Could not copy the link.') });
+    }
+  };
+  const saveHere = () => {
+    const name = pname.trim() || L(`Проект ${saved.length + 1}`, `Project ${saved.length + 1}`);
+    saveProject(name, current());
+    setSaved(listSaved());
+    setPname('');
+    setResult({ ok: true, text: L(`Сохранено: «${name}».`, `Saved: “${name}”.`) });
   };
 
   const observeRef = useRef(observe);
@@ -416,11 +474,39 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
             </g>
           );
         }
+        case 'rgb': {
+          const lv = (p: string) => (valid ? lvl(c, p) : 0);
+          const [r, g, b] = [lv('r'), lv('g'), lv('b')];
+          const on = r + g + b > 0.02;
+          const col = `rgb(${Math.round(60 + 195 * r)},${Math.round(60 + 195 * g)},${Math.round(60 + 195 * b)})`;
+          return (
+            <g>
+              {on && <circle cx={55} cy={36} r={44} fill={col} opacity={0.35} />}
+              <path d="M 33 62 L 33 32 A 22 22 0 0 1 77 32 L 77 62 Z" fill={on ? col : '#E8E8EE'} opacity={on ? 0.95 : 0.55} stroke="#999" />
+              <rect x={28} y={60} width={54} height={8} rx={2} fill="#CFCFD6" />
+              {[22, 45, 68, 91].map((x, i) => (
+                <line key={x} x1={x} y1={68} x2={x} y2={110} stroke="#C9CED6" strokeWidth={2.5} />
+              ))}
+            </g>
+          );
+        }
+        case 'joy': {
+          const dx = ((inp.joyX - 512) / 512) * 22;
+          const dy = ((inp.joyY - 512) / 512) * 22;
+          return (
+            <g>
+              <rect x={10} y={8} width={130} height={104} rx={8} fill="#1D5FA8" />
+              <circle cx={75} cy={58} r={38} fill="#14161C" />
+              <circle cx={75 + dx} cy={58 + dy} r={22} fill={inp.joyPressed ? '#12A594' : '#2A2C33'} stroke="#555" strokeWidth={2} />
+              <circle cx={75 + dx} cy={58 + dy} r={8} fill="#3A3D44" />
+            </g>
+          );
+        }
         case 'button': {
           const down = !!inp.pressed[c.id];
           const press = (v: boolean) => setInput({ pressed: { ...inputs.current.pressed, [c.id]: v } });
           return (
-            <g onPointerDown={(e) => (e.stopPropagation(), press(true))} onPointerUp={() => press(false)} onPointerLeave={() => press(false)} style={{ cursor: 'pointer' }}>
+            <g onPointerDown={(e) => (e.stopPropagation(), press(true))} onPointerUp={() => press(false)} onPointerLeave={() => press(false)} style={{ cursor: 'pointer', touchAction: 'none' }}>
               <rect x={10} y={10} width={60} height={60} rx={6} fill="#2A2C33" />
               <circle cx={40} cy={40} r={down ? 15 : 17} fill={down ? '#12A594' : '#4A4F5C'} stroke="#111" strokeWidth={2} />
               <text x={40} y={84} textAnchor="middle" fontSize={9} fill="#8E93A0">
@@ -556,7 +642,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
     })();
     return (
       <g key={c.id} transform={`translate(${c.x} ${c.y})`}>
-        <g onPointerDown={(e) => onDown(e, c)} style={{ cursor: 'grab' }}>
+        <g onPointerDown={(e) => onDown(e, c)} style={{ cursor: 'grab', touchAction: 'none' }}>
           <rect x={-6} y={-24} width={d.w + 12} height={d.h + 54} rx={10} fill={valid ? 'rgba(18,165,148,0.08)' : 'rgba(255,255,255,0.03)'} stroke={valid ? '#12A594' : 'rgba(160,176,230,0.2)'} strokeDasharray={valid ? undefined : '4 4'} />
           <text x={d.w / 2} y={-8} textAnchor="middle" fontSize={11} fill="#A9AEBB">
             {d.name[lang]}
@@ -570,6 +656,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
           return (
             <g key={p.id} onClick={() => tapNode(id)} style={{ cursor: 'pointer' }}>
               <line x1={p.x} y1={d.h} x2={p.x} y2={d.h + 14} stroke="#C9CED6" strokeWidth={2} />
+              <circle cx={p.x} cy={d.h + 14} r={14} fill="transparent" />
               <circle cx={p.x} cy={d.h + 14} r={active ? 8 : 6} fill={active ? '#F5A524' : wired ? '#12A594' : '#D9B45C'} stroke="#111" />
               <text x={p.x} y={d.h + 29} textAnchor="middle" fontSize={9.5} fill="#C9CED6">
                 {p.label}
@@ -606,8 +693,9 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
       </div>
       <div className="grid xl:grid-cols-[1fr_340px] gap-4 items-start">
         <div className="flex flex-col gap-3 min-w-0">
-          <div className="relative rounded-xl border border-line overflow-hidden bg-[#0F1218]">
-            <svg ref={svg} viewBox="0 0 1000 660" className="block w-full select-none touch-none" onPointerMove={onMove} onPointerUp={() => (drag.current = null)}>
+          <p className="sm:hidden -mb-1 text-xs text-ink-3">{L('Схема шире экрана — листай её пальцем вбок. Детали перетаскиваются за подпись.', 'The bench is wider than the screen: swipe it sideways. Drag parts by their label.')}</p>
+          <div className="relative rounded-xl border border-line overflow-x-auto overflow-y-hidden bg-[#0F1218]">
+            <svg ref={svg} viewBox="0 0 1000 660" className="block w-full min-w-[820px] select-none" onPointerMove={onMove} onPointerUp={() => (drag.current = null)}>
               <defs>
                 <pattern id="bench-grid2" width="20" height="20" patternUnits="userSpaceOnUse">
                   <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(160,176,230,0.06)" strokeWidth="1" />
@@ -615,22 +703,21 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
               </defs>
               <rect width="1000" height="660" fill="url(#bench-grid2)" />
               {/* the board */}
-              <rect x={BX} y={BY} width={BW} height={BD} rx={10} fill="#00838F" stroke="#005f68" strokeWidth={2} />
-              <text x={BX + BW * 0.6} y={BY + BD * 0.52} fontSize={34} fontWeight={700} fill="rgba(255,255,255,0.9)">
-                UNO
+              <rect x={BX} y={BY} width={BW} height={BD} rx={10} fill={BENCH.color} stroke="rgba(0,0,0,0.4)" strokeWidth={2} />
+              <rect x={BX - 26} y={BY + BD / 2 - 30} width={56} height={60} rx={4} fill="#C9CED6" />
+              <rect x={BX + BW * 0.42} y={BY + BD * 0.38} width={BW * 0.3} height={BD * 0.24} rx={3} fill={BENCH.id === 'esp32' ? '#B9BEC7' : '#141518'} />
+              <text x={BX + BW * 0.57} y={BY + BD * 0.53} textAnchor="middle" fontSize={11} fill={BENCH.id === 'esp32' ? '#3A3D44' : '#8E929C'}>
+                {BENCH.id === 'esp32' ? 'ESP-WROOM-32' : 'ATMEGA328P'}
               </text>
-              <rect x={BX - 30} y={BY + 50} width={80} height={62} rx={4} fill="#C9CED6" />
-              <rect x={BX - 14} y={BY + 230} width={70} height={46} rx={4} fill="#16171B" />
-              <rect x={BX + 200} y={BY + 195} width={185} height={40} rx={3} fill="#141518" />
-              <text x={BX + 292} y={BY + 220} textAnchor="middle" fontSize={11} fill="#8E929C">
-                ATMEGA328P
+              <text x={BX + BW - 12} y={BY + BD - 16} textAnchor="end" fontSize={Math.max(14, BD * 0.1)} fontWeight={700} fill="rgba(255,255,255,0.85)">
+                {BENCH.title}
               </text>
-              <circle cx={BX + 140} cy={BY + 75} r={6} fill={live && s!.level(13) > 0.5 ? '#FFB020' : '#5A3D10'} />
-              <text x={BX + 150} y={BY + 79} fontSize={10} fill="#E6E8EE">
-                L (D13)
+              <circle cx={BX + 70} cy={BY + BD * 0.3} r={6} fill={live && s!.level(BENCH.led) > 0.5 ? '#FFB020' : '#5A3D10'} />
+              <text x={BX + 80} y={BY + BD * 0.3 + 4} fontSize={10} fill="#E6E8EE">
+                LED {BENCH.led}
               </text>
-              <circle cx={BX + 300} cy={BY + 75} r={5} fill="#46FF7A" />
-              <text x={BX + 310} y={BY + 79} fontSize={10} fill="#E6E8EE">
+              <circle cx={BX + 70} cy={BY + BD * 0.3 + 20} r={5} fill="#46FF7A" />
+              <text x={BX + 80} y={BY + BD * 0.3 + 24} fontSize={10} fill="#E6E8EE">
                 ON
               </text>
               {BOARD_PINS.map((p) => {
@@ -638,6 +725,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
                 const used = wires.some((w) => w.a === p.id || w.b === p.id);
                 return (
                   <g key={p.id} onClick={() => tapNode(p.id)} onPointerEnter={() => setHoverPin(p.id)} onPointerLeave={() => setHoverPin(null)} style={{ cursor: 'pointer' }}>
+                    <rect x={p.x - 6} y={p.y - 11} width={12} height={22} fill="transparent" />
                     <rect x={p.x - 6.5} y={p.y - 6.5} width={13} height={13} rx={2} fill={active ? '#F5A524' : used ? '#D9B45C' : '#0A0B0D'} stroke={WIRE_COLORS[p.kind] ?? '#888'} strokeWidth={1.6} />
                     <text x={p.x} y={p.top ? p.y + 22 : p.y - 14} textAnchor="middle" fontSize={9} fill="#E6E8EE" transform={`rotate(-90 ${p.x} ${p.top ? p.y + 22 : p.y - 14})`} dominantBaseline="middle">
                       {p.label}
@@ -700,6 +788,21 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
             <Button variant="ghost" className="text-sm" onPress={() => (stopSim(), setWires([]), setResult(null))}>
               <RotateCcw className="w-4 h-4" /> {L('Снять провода', 'Clear wires')}
             </Button>
+            {has('joy') && (
+              <>
+                <label className="flex items-center gap-2 text-xs text-ink-2">
+                  {L('Стик X', 'Stick X')}
+                  <input type="range" min={0} max={1023} value={inp.joyX} onChange={(e) => setInput({ joyX: Number(e.target.value) })} className="accent-[#3E7BFA]" />
+                </label>
+                <label className="flex items-center gap-2 text-xs text-ink-2">
+                  {L('Стик Y', 'Stick Y')}
+                  <input type="range" min={0} max={1023} value={inp.joyY} onChange={(e) => setInput({ joyY: Number(e.target.value) })} className="accent-[#3E7BFA]" />
+                </label>
+                <Button size="sm" variant={inp.joyPressed ? 'primary' : 'outline'} className="text-xs" onPress={() => setInput({ joyPressed: !inputs.current.joyPressed })}>
+                  {inp.joyPressed ? L('Стик нажат', 'Stick pressed') : L('Нажать стик', 'Press the stick')}
+                </Button>
+              </>
+            )}
             {(has('pot') || has('motor')) && (
               <label className="flex items-center gap-2 text-xs text-ink-2">
                 {L('Ручка', 'Knob')}
@@ -754,6 +857,9 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
                   {L('То же на Arduino C++', 'The same in Arduino C++')}
                 </Button>
                 <span className="flex-1" />
+                <Button size="sm" variant={real ? 'secondary' : 'ghost'} className="text-xs text-[#9EF0E2]" onPress={() => setReal((r) => !r)}>
+                  <Usb className="w-3.5 h-3.5" /> {L('На настоящую плату', 'To a real board')}
+                </Button>
                 {custom && codeTab === 'py' && (
                   <Button size="sm" variant="ghost" className="text-xs text-[#D5D7DD]" onPress={() => (setCustom(false), setCode(auto.py))}>
                     <Wand2 className="w-3.5 h-3.5" /> {L('Авто по схеме', 'Auto from circuit')}
@@ -811,7 +917,25 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
               )}
             </div>
             <div className="rounded-xl border border-line overflow-hidden flex flex-col">
-              <div className="bg-[#14161C] px-3.5 py-2 text-[13px] text-[#D5D7DD]">{L('Монитор порта', 'Serial monitor')}</div>
+              <div className="flex items-center gap-2 bg-[#14161C] px-3.5 py-1.5 text-[13px] text-[#D5D7DD]">
+                <span className="flex-1">{L('Монитор порта', 'Serial monitor')}</span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-xs text-[#9EF0E2] h-7"
+                  onPress={() =>
+                    askMentor({
+                      lang,
+                      where: L(`Верстак с Arduino Uno, миссия «${mission.name.ru}». Детали: ${comps.map((c) => `${COMP[c.type].name.ru} (${an.valid[c.id] ? 'подключена верно' : 'подключена не до конца'})`).join(', ') || 'нет'}.`, `Arduino Uno workbench, mission “${mission.name.en}”. Parts: ${comps.map((c) => `${COMP[c.type].name.en} (${an.valid[c.id] ? 'wired right' : 'not fully wired'})`).join(', ') || 'none'}.`),
+                      code,
+                      error: s?.st.err ? `${s.st.err.line ? L(`строка ${s.st.err.line}: `, `line ${s.st.err.line}: `) : ''}${s.st.err.msg}` : null,
+                      extra: (s?.st.serial ?? []).filter((l) => l.startsWith('⚠')).join(' | '),
+                    })
+                  }
+                >
+                  ✨ {L('Спросить наставника', 'Ask the mentor')}
+                </Button>
+              </div>
               <div ref={con} data-no-ky className="flex-1 min-h-[140px] max-h-[300px] overflow-y-auto bg-[#0A0C11] p-3 font-mono text-[12px] leading-[18px] text-[#9EF0E2]">
                 {(s?.st.serial ?? []).slice(-60).map((l, i) => (
                   <div key={i} className={l.startsWith('⚠') ? 'text-[#F5C36B]' : ''}>
@@ -824,10 +948,16 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
                     {s.st.err.msg}
                   </div>
                 )}
+                {s?.st.err && explainError(s.st.err.msg, lang) && <div className="mt-1 font-sans text-[12.5px] leading-relaxed text-[#D5D7DD]">💡 {explainError(s.st.err.msg, lang)}</div>}
                 {s?.st.status === 'done' && <div className="text-[#8E93A0]">{L('— программа закончилась —', '— the program ended —')}</div>}
               </div>
             </div>
           </div>
+          {real && (
+            <Suspense fallback={null}>
+              <RealBoardPanel lang={lang} code={code} />
+            </Suspense>
+          )}
           <div className="rounded-xl border border-line bg-surface p-3">
             <div className="text-xs font-medium text-ink-2 mb-2">{L('Команды платы (Python, как в Arduino)', 'Board commands (Python, Arduino style)')}</div>
             <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1">
@@ -856,6 +986,60 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
               </li>
             ))}
           </ol>
+          {mid === 'free' && (
+            <div className="border-t border-line pt-3 flex flex-col gap-2">
+              <span className="text-xs font-medium text-ink-2">{L('Плата', 'Board')}</span>
+              <div className="flex flex-wrap gap-1.5">
+                {BENCH_BOARDS.map((b) => (
+                  <Button
+                    key={b}
+                    size="sm"
+                    variant={board === b ? 'primary' : 'outline'}
+                    className="text-xs"
+                    onPress={() => {
+                      if (b === board) return;
+                      stopSim();
+                      setWires([]);
+                      setBoard(b);
+                    }}
+                  >
+                    {benchTitle(b)}
+                  </Button>
+                ))}
+              </div>
+              {board === 'esp32' && <p className="text-[11.5px] leading-snug text-ink-3">{L('У ESP32 логика 3,3 В, питание модулей — VIN (5 В от USB) или 3V3, I²C — D21/D22, аналоговые входы — D32–D39. В программе номер вывода = номер GPIO.', 'The ESP32 has 3.3 V logic; modules take power from VIN (5 V from USB) or 3V3, I²C is D21/D22, analog inputs are D32–D39. In a program the pin number is the GPIO number.')}</p>}
+              {board === 'nano' && <p className="text-[11.5px] leading-snug text-ink-3">{L('Nano — та же Uno, только меньше: те же номера выводов, плюс аналоговые A6 и A7 (они только читают напряжение).', 'The Nano is an Uno made smaller: the same pin numbers, plus analog A6 and A7 (they only read a voltage).')}</p>}
+            </div>
+          )}
+          {mid === 'free' && (
+            <div className="border-t border-line pt-3 flex flex-col gap-2">
+              <span className="text-xs font-medium text-ink-2">{L('Мои проекты', 'My projects')}</span>
+              <div className="flex gap-1.5">
+                <input value={pname} onChange={(e) => setPname(e.target.value)} placeholder={L('Название', 'Name')} className="flex-1 min-w-0 h-8 rounded-lg border border-line bg-surface px-2.5 text-[13px] text-ink outline-none focus:border-accent" />
+                <Button size="sm" variant="outline" className="text-xs" isDisabled={!comps.length} onPress={saveHere}>
+                  {L('Сохранить', 'Save')}
+                </Button>
+              </div>
+              <Button size="sm" variant="outline" className="text-xs" isDisabled={!comps.length} onPress={share}>
+                <Share2 className="w-3.5 h-3.5" /> {L('Поделиться ссылкой', 'Share a link')}
+              </Button>
+              {saved.length > 0 && (
+                <ul className="flex flex-col gap-1 max-h-[160px] overflow-y-auto">
+                  {saved.map((p) => (
+                    <li key={p.name} className="flex items-center gap-1.5 text-[13px]">
+                      <button type="button" className="flex-1 min-w-0 truncate text-left text-ink hover:text-accent" onClick={() => openProject(loadSaved(p), L(`Открыт проект «${p.name}».`, `Opened “${p.name}”.`))}>
+                        {p.name}
+                      </button>
+                      <span className="text-[11px] text-ink-3">{new Date(p.at).toLocaleDateString(lang === 'ru' ? 'ru-RU' : 'en-GB', { day: 'numeric', month: 'short' })}</span>
+                      <button type="button" aria-label={L('Удалить', 'Delete')} className="text-ink-3 hover:text-ink" onClick={() => (deleteSaved(p.name), setSaved(listSaved()))}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
           {mid === 'free' && (
             <div className="border-t border-line pt-3 flex flex-col gap-2">
               <span className="text-xs font-medium text-ink-2">{L('Добавить на верстак', 'Add to the bench')}</span>

@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import { Button } from '@heroui/react';
 import { BookOpen, Cable, ChevronLeft, ChevronRight, Cpu, Gamepad2, Gauge, GraduationCap, Lightbulb, Radar, Table2, Zap } from 'lucide-react';
 import { progress } from '../../lib/progress';
+import { readLabIntent } from '../../lib/labTasks';
 import { BoardViewer, ViewMode } from './BoardViewer';
 import { Lesson } from './Lesson';
 import { CATS, ITEMS, LEVELS, tx, unit } from './data';
@@ -37,12 +38,19 @@ const readHash = () => {
 export const Explorer: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
   const [id, setId] = useState(() => {
+    const it = readLabIntent('electronics', false);
+    if (it?.tab === 'lesson' && it.item && ITEMS.some((i) => i.id === it.item)) return it.item;
     const q = readHash();
     return ITEMS.some((i) => i.id === q) ? q! : 'uno';
   });
   const item = ITEMS.find((i) => i.id === id)!;
   const [cat, setCat] = useState<Cat>(item.cat);
-  const [tab, setTab] = useState<Tab>('lesson');
+  // a task from the teacher can open a tab (and a part) directly
+  const [tab, setTab] = useState<Tab>(() => {
+    const it = readLabIntent('electronics', false);
+    if (it && (it.tab === 'lesson' || !it.item)) readLabIntent('electronics');
+    return (it?.tab as Tab) ?? 'lesson';
+  });
   const tabsRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<ViewMode>('view');
   const [part, setPart] = useState<number | null>(null);

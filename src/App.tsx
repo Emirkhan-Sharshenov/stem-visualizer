@@ -152,6 +152,16 @@ export default function App({ lang, setLang }: AppProps) {
   // duel and daily links (#/app?lab=games&duel=… / &daily=1) are read before the address is tidied up below
   const [gameLink] = useState(() => {
     const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+    // a shared workbench project (#/app?lab=electronics&bench=…) waits for the bench to open
+    const bench = q.get('bench');
+    if (bench) {
+      try {
+        sessionStorage.setItem('bench-share', bench);
+        sessionStorage.setItem('lab-intent', JSON.stringify({ mode: 'electronics', tab: 'bench', item: 'free' }));
+      } catch {
+        /* private mode */
+      }
+    }
     return { duel: q.get('duel'), daily: q.has('daily'), live: q.get('live'), fw: q.get('fw') };
   });
   // keep the address in sync so the current section can be shared
@@ -184,12 +194,15 @@ export default function App({ lang, setLang }: AppProps) {
       window.scrollTo(0, 0);
     };
     window.addEventListener('open-mode', openMode);
+    const onAsk = () => setIsMentorOpen(true);
+    window.addEventListener('ask-mentor', onAsk);
     // and a textbook topic, e.g. the one the mentor recognised in a photo of a problem
     const onTopic = (e: Event) => openTopic((e as CustomEvent<string>).detail);
     window.addEventListener('open-topic', onTopic);
     return () => {
       window.removeEventListener('open-pro', open);
       window.removeEventListener('open-mode', openMode);
+      window.removeEventListener('ask-mentor', onAsk);
       window.removeEventListener('open-topic', onTopic);
     };
   }, []);

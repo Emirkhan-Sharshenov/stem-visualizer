@@ -1,8 +1,12 @@
 import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@heroui/react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Play, Repeat, RotateCcw, Square, Star, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Play, Repeat, RotateCcw, Square, Star, Trash2, Trophy } from 'lucide-react';
 import { RangeSlider } from '../ui/RangeSlider';
 import { progress } from '../../lib/progress';
+import { readLabIntent } from '../../lib/labTasks';
+import { submitLap } from '../../lib/cup';
+import { CupBoard } from './CupBoard';
+import { askMentor, explainError } from '../../lib/codeHelp';
 import { glow, STAGE } from '../../lib/stage';
 import { PySim, PyStatus, WORLDS } from './pysim';
 import { bodyCorners, clampPower, FIELD, hitsWall, lightAt, makeRobot, nearestAround, onRobot, RANGE_MAX, rangeAt, Robot, ROBOT, ROOMS, Seg, stepRobot, TRACKS, Vec } from './robot';
@@ -383,6 +387,8 @@ const LineLab: React.FC<{ lang: Lang }> = ({ lang }) => {
             s.laps++;
             s.last = s.t - s.lapStart;
             s.lapStart = s.t;
+            // every lap goes to the weekly Line Cup (logged-in learners only)
+            void submitLap(track.id, s.last);
             const bb = readBest();
             if (!bb[track.id] || s.last < bb[track.id]) {
               bb[track.id] = s.last;
@@ -514,6 +520,12 @@ const LineLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           ) : (
             L('Датчик отражённого света: белое ≈ 92, чёрная лента ≈ 8, порог 50.', 'Reflected-light sensor: white ≈ 92, black tape ≈ 8, threshold 50.')
           )}
+        </div>
+        <div className="border-t border-line pt-3 flex flex-col gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-ink-2">
+            <Trophy className="w-3.5 h-3.5 text-[#F5A524]" /> {L('Кубок линии этой недели', 'This week’s Line Cup')} · {track.name[lang]}
+          </span>
+          <CupBoard lang={lang} track={track.id} compact />
         </div>
       </aside>
     </div>
@@ -894,9 +906,13 @@ const withIds = (cs: Omit<Cmd, 'id'>[]): Cmd[] => cs.map((c) => ({ ...c, id: nex
 
 const CodeLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
-  const [mid, setMid] = useState('first');
+  const [mid, setMid] = useState(() => {
+    const it = readLabIntent('robotics', false);
+    if (it?.tab === 'code' && it.item && MISSIONS.some((m) => m.id === it.item)) return (readLabIntent('robotics'), it.item);
+    return 'first';
+  });
   const mission = useMemo(() => MISSIONS.find((m) => m.id === mid)!, [mid]);
-  const [prog, setProg] = useState<Cmd[]>(() => withIds(MISSIONS[0].starter));
+  const [prog, setProg] = useState<Cmd[]>(() => withIds(MISSIONS.find((m) => m.id === mid)!.starter));
   const [speed, setSpeed] = useState(60);
   const [running, setRunning] = useState(false);
   const [ui, setUi] = useState({ cur: -1, got: 0, crashed: false, finished: false, dist: 0, angle: 0 });
@@ -1198,9 +1214,13 @@ const saveCode = (id: string, src: string) => {
 
 const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
-  const [wid, setWid] = useState('square');
+  const [wid, setWid] = useState(() => {
+    const it = readLabIntent('robotics', false);
+    if (it?.tab === 'py' && it.item && WORLDS.some((m) => m.id === it.item)) return (readLabIntent('robotics'), it.item);
+    return 'square';
+  });
   const world = useMemo(() => WORLDS.find((x) => x.id === wid)!, [wid]);
-  const [src, setSrc] = useState(() => readCode('square') ?? WORLDS[0].starter);
+  const [src, setSrc] = useState(() => readCode(wid) ?? WORLDS.find((m) => m.id === wid)!.starter);
   const [fast, setFast] = useState(false);
   const sim = useRef(new PySim(world, null, lang));
   const [ui, setUi] = useState({ status: 'stopped' as PyStatus, line: 0, out: [] as string[], err: null as PySim['err'], got: 0, t: 0, front: 0, enc: 0, lap: 0 });
@@ -1467,6 +1487,21 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           <Button size="sm" variant="ghost" className="text-xs" onPress={() => edit(world.starter)}>
             {L('Вернуть заготовку', 'Restore the starter')}
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-xs"
+            onPress={() =>
+              askMentor({
+                lang,
+                where: L(`Лаборатория «Робот-конструктор», код на Python, задание «${world.name.ru}»: ${world.goal.ru}`, `Robot lab, Python code, mission “${world.name.en}”: ${world.goal.en}`),
+                code: src,
+                error: ui.err ? `${ui.err.line ? L(`строка ${ui.err.line}: `, `line ${ui.err.line}: `) : ''}${ui.err.msg}` : ui.status === 'crash' ? L('робот врезался в стену', 'the robot hit a wall') : ui.status === 'lost' ? L('робот потерял линию или уехал с поля', 'the robot lost the line or left the field') : null,
+              })
+            }
+          >
+            ✨ {L('Спросить наставника', 'Ask the mentor')}
+          </Button>
         </div>
         <div ref={con} data-no-ky className="h-[120px] overflow-y-auto rounded-lg border border-line bg-[#0A0C11] px-3 py-2 font-mono text-[12px] leading-[18px]">
           <div className="text-[#4A5060]">{L('Консоль', 'Console')}</div>
@@ -1481,6 +1516,7 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
               {ui.err.msg}
             </div>
           )}
+          {ui.err && explainError(ui.err.msg, lang) && <div className="mt-1 font-sans text-[12.5px] leading-relaxed text-[#D5D7DD]">💡 {explainError(ui.err.msg, lang)}</div>}
         </div>
       </aside>
     </div>
@@ -1493,6 +1529,10 @@ export const RobotLab: React.FC<{ lang: Lang; tab?: Tab }> = ({ lang, tab: first
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
   const [tab, setTab] = useState<Tab>(() => {
     if (first) return first;
+    const it = readLabIntent('robotics', false);
+    // the blocks and Python tabs take the mission themselves; other tabs only need opening
+    if (it && it.tab !== 'code' && it.tab !== 'py') readLabIntent('robotics');
+    if (it?.tab && TABS.includes(it.tab as Tab)) return it.tab as Tab;
     const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('robot');
     return TABS.includes(q as Tab) ? (q as Tab) : 'code';
   });

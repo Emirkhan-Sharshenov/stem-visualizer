@@ -107,6 +107,8 @@ export const leaveClass = async (classId: string, uid: string) => removeStudent(
 /** an assignment is done when the topic is marked understood, or a section test was passed (70%+) */
 export function assignmentDone(a: Assignment, p: Progress | null) {
   if (!p) return false;
+  // practical work in the labs is stored as 'lab:<key>' and counts once the lab has recorded that key
+  if (a.ref_id.startsWith('lab:')) return (p.labs?.[a.ref_id.slice(4)] ?? 0) > 0;
   if (a.kind === 'topic') return !!p.completed?.[a.ref_id];
   return (p.tests ?? []).some((t) => t.section === a.ref_id && t.score / t.total >= 0.7);
 }

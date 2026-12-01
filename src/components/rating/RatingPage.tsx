@@ -4,10 +4,12 @@ import { ArrowDown, ArrowUp, Check, Pencil, Trophy, Users, Zap } from 'lucide-re
 import { useSession } from '../../lib/supabase';
 import { navigate } from '../../router';
 import { useProgress, XP } from '../../lib/progress';
+import { CupBoard } from '../robotics/CupBoard';
+import { openLabTask } from '../../lib/labTasks';
 import { classBoard, DEMOTE, myLeague, PROMOTE, setNickname, TIERS, topTotal, useBoard } from '../../lib/xp';
 
 type Lang = 'ru' | 'en';
-type Tab = 'league' | 'all' | 'class';
+type Tab = 'league' | 'all' | 'class' | 'cup';
 
 /** a shield in the tier's colour */
 export const TierBadge: React.FC<{ tier: number; size?: number; dim?: boolean }> = ({ tier, size = 56, dim }) => {
@@ -293,6 +295,7 @@ export const RatingPage: React.FC<{ lang: Lang }> = ({ lang }) => {
                 ['league', L('Лига недели', 'This week')],
                 ['all', L('За всё время', 'All time')],
                 ['class', L('Мой класс', 'My class')],
+                ['cup', L('Кубок линии', 'Line Cup')],
               ] as [Tab, string][]
             ).map(([id, label]) => (
               <Button variant={tab === id ? 'outline' : 'ghost'} className={`text-sm whitespace-nowrap ${tab === id ? 'font-medium' : ''}`} key={id} onPress={() => setTab(id)}>
@@ -300,11 +303,41 @@ export const RatingPage: React.FC<{ lang: Lang }> = ({ lang }) => {
               </Button>
             ))}
           </div>
-          {tab === 'league' ? <LeagueView lang={lang} /> : tab === 'all' ? <AllTime lang={lang} /> : <ClassView lang={lang} />}
+          {tab === 'league' ? <LeagueView lang={lang} /> : tab === 'all' ? <AllTime lang={lang} /> : tab === 'cup' ? <CupView lang={lang} /> : <ClassView lang={lang} />}
         </>
       ) : (
         <div className="h-80 rounded-xl bg-muted animate-pulse" />
       )}
+    </div>
+  );
+};
+
+/** the weekly Line Cup of the robot lab, track by track */
+const CUP_TRACKS: [string, string, string][] = [
+  ['oval', 'Овал', 'Oval'],
+  ['eight', 'Восьмёрка', 'Figure eight'],
+  ['wave', 'Серпантин', 'Serpentine'],
+  ['sharp', 'Прямые углы', 'Right angles'],
+];
+const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
+  const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
+  const [track, setTrack] = useState('oval');
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+      <p className="text-[14px] text-ink-2 leading-relaxed">
+        {L('Кто быстрее всех проведёт робота по линии? Настрой регулятор в лаборатории «Робот-конструктор» → «Езда по линии» — лучший круг недели попадёт сюда. В понедельник таблица начинается заново.', 'Who drives the robot round the line fastest? Tune the controller in the Robot lab → Line following: your best lap of the week lands here. The table restarts on Monday.')}
+      </p>
+      <div className="flex flex-wrap gap-1.5">
+        {CUP_TRACKS.map(([id, ru, en]) => (
+          <Button key={id} size="sm" variant={track === id ? 'primary' : 'outline'} className="text-xs" onPress={() => setTrack(id)}>
+            {lang === 'ru' ? ru : en}
+          </Button>
+        ))}
+        <Button size="sm" variant="ghost" className="text-xs ml-auto" onPress={() => openLabTask({ key: 'cup', group: { ru: '', en: '' }, title: { ru: '', en: '' }, mode: 'robotics', tab: 'line' })}>
+          {L('Проехать круг →', 'Drive a lap →')}
+        </Button>
+      </div>
+      <CupBoard lang={lang} track={track} />
     </div>
   );
 };

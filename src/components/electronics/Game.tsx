@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Button } from '@heroui/react';
 import { AlertTriangle, ArrowLeft, Check, CircleX, Lock, Minus, Package, Plus, Sparkles, Star, Trash2, Wrench } from 'lucide-react';
 import { progress } from '../../lib/progress';
+import { readLabIntent } from '../../lib/labTasks';
 import { CATS, ITEMS, tx } from './data';
 import { Box, CAP_NAMES, Cap, judge, ORDERS, SPECS, stars } from './gameData';
 import type { Cat } from './types';
@@ -65,7 +66,11 @@ export const Game: React.FC<{ lang: Lang }> = ({ lang }) => {
   const sc = order ? stars(order, v) : null;
   const name = (id: string) => tx(ITEMS.find((i) => i.id === id)!.title, lang);
 
-  useEffect(() => progress.recordLab('workshop'), []);
+  useEffect(() => {
+    progress.recordLab('workshop');
+    const it = readLabIntent('electronics');
+    if (it?.tab === 'game' && it.item && ORDERS.some((o) => o.id === it.item)) setOid(it.item);
+  }, []);
   // the test plays out line by line
   useEffect(() => {
     if (!test || test.step >= test.lines.length) return;
@@ -181,6 +186,9 @@ export const Game: React.FC<{ lang: Lang }> = ({ lang }) => {
               <b className="text-ink">4.</b> {L('«Испытать»: ★ — работает, ★★ — в бюджете, ★★★ — самое выгодное решение без изъянов.', '“Test”: ★ it works, ★★ within budget, ★★★ the cheapest flawless solution.')}
             </li>
           </ol>
+          <p className="mt-3 border-t border-line pt-3 text-[13px] text-ink-2 leading-relaxed">
+            🎓 {L('Выполни все 8 заказов и 9 миссий верстака — и в разделе «Прогресс» откроется именной сертификат «Основы робототехники».', 'Fill all 8 orders and the 9 workbench missions to unlock a named “Robotics basics” certificate in Progress.')}
+          </p>
         </div>
       </div>
     );

@@ -28,6 +28,7 @@ import { useSession } from '../../lib/supabase';
 import { buildPlan } from '../progress/StudyPlan';
 import { ProGate } from '../pro/ProPage';
 import { gradeName } from '../../data/curriculum/index';
+import { isLabRef, LAB_TASKS, labTask, openLabTask } from '../../lib/labTasks';
 
 type Lang = 'ru' | 'en';
 type OpenTopic = (id: string) => void;
@@ -36,6 +37,8 @@ const SUBJ: { id: StemCategory; ru: string; en: string; color: string }[] = [
   { id: 'chemistry', ru: 'Химия', en: 'Chemistry', color: '#30A46C' },
   { id: 'biology', ru: 'Биология', en: 'Biology', color: '#F5A524' },
   { id: 'mathematics', ru: 'Математика', en: 'Maths', color: '#8E4EC6' },
+  { id: 'astronomy', ru: 'Астрономия', en: 'Astronomy', color: '#3E63DD' },
+  { id: 'robotics', ru: 'Робототехника', en: 'Robotics', color: '#12A594' },
 ];
 const card = 'bg-surface border border-line rounded-xl';
 const btn = 'h-10 px-4 rounded-lg text-sm font-medium inline-flex items-center gap-2 cursor-pointer disabled:opacity-50';
@@ -65,8 +68,27 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
   const [due, setDue] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [what, setWhat] = useState<'theory' | 'lab'>('theory');
+  const [labKey, setLabKey] = useState(LAB_TASKS[0].key);
+  const groups = Array.from(new Set(LAB_TASKS.map((x) => x.group[lang])));
+
+  const saveLab = async () => {
+    const task = LAB_TASKS.find((x) => x.key === labKey);
+    if (!task) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await addAssignment({ class_id: classId, kind: 'topic', ref_id: `lab:${task.key}`, title: task.title[lang], due: due || null });
+      onDone();
+    } catch (e) {
+      setErr(classErrorText(e, lang));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async () => {
+    if (what === 'lab') return saveLab();
     if (!section) return;
     const topic = section.topics.find((t) => t.id === topicId);
     setBusy(true);
@@ -90,7 +112,44 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
 
   return (
     <div className={`${card} p-4 flex flex-col gap-3`}>
-      <div className="text-sm font-medium text-ink">{L('Новое задание', 'New assignment')}</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="text-sm font-medium text-ink mr-auto">{L('Новое задание', 'New assignment')}</div>
+        {(
+          [
+            ['theory', L('Тема или тест', 'A topic or test')],
+            ['lab', L('Практика в лаборатории', 'Lab practice')],
+          ] as const
+        ).map(([k, label]) => (
+          <Button key={k} size="sm" variant={what === k ? 'primary' : 'outline'} className="text-xs" onPress={() => setWhat(k)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+      {what === 'lab' ? (
+        <>
+          <div className="grid sm:grid-cols-[1fr_180px_auto] gap-2">
+            <select aria-label={L('Задание', 'Task')} className={field} value={labKey} onChange={(e) => setLabKey(e.target.value)}>
+              {groups.map((g) => (
+                <optgroup key={g} label={g}>
+                  {LAB_TASKS.filter((x) => x.group[lang] === g).map((x) => (
+                    <option key={x.key} value={x.key}>
+                      {x.title[lang]}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <Input type="date" className="w-full" value={due} onChange={(e) => setDue(e.target.value)} title={L('Срок', 'Due')} />
+            <button onClick={save} disabled={busy} className={primary} style={{ color: '#fff' }}>
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              {L('Задать', 'Assign')}
+            </button>
+          </div>
+          <p className="text-xs text-ink-3">{L('Засчитывается сам, когда ученик выполнит миссию (верстак, программа робота) или получит хотя бы одну звезду за заказ мастерской.', 'Counts by itself once the student completes the mission (workbench, robot program) or earns at least one star for a workshop order.')}</p>
+          {err && <p className="text-sm text-[#CC2F35]">{err}</p>}
+        </>
+      ) : (
+      <>
       <div className="grid sm:grid-cols-3 gap-2">
         <Choice aria-label={L('Предмет', 'Subject')} value={subject} onChange={(v) => { setSubject(v as StemCategory); setSectionId(''); setTopicId(''); }} options={SUBJ.map((s) => ({ value: s.id, label: s[lang] }))} />
         <Choice aria-label={L('Класс', 'Grade')} value={String(g)} onChange={(v) => { setGrade(Number(v)); setSectionId(''); setTopicId(''); }} options={grades.map((x) => ({ value: String(x), label: gradeName(x, lang) }))} />
@@ -108,6 +167,8 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
         {L('Тема считается выполненной, когда ученик прошёл тест в конце темы. Раздел — когда сдал тест по разделу на 70%+.', 'A topic counts as done when the student passes its end-of-topic quiz; a section when they score 70%+ on its section test.')}
       </p>
       {err && <p className="text-sm text-[#CC2F35]">{err}</p>}
+      </>
+      )}
     </div>
   );
 };
@@ -281,7 +342,7 @@ const ClassView: React.FC<{ lang: Lang; cls: ClassRow; onBack: () => void; onDel
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] text-ink">{a.title}</div>
                     <div className="text-xs text-ink-3">
-                      {a.kind === 'topic' ? L('тема', 'topic') : L('тест по разделу', 'section test')}
+                      {isLabRef(a.ref_id) ? L('практика в лаборатории', 'lab practice') : a.kind === 'topic' ? L('тема', 'topic') : L('тест по разделу', 'section test')}
                       {a.due && <span className={late ? 'text-[#CC2F35]' : ''}> · {L('до', 'due')} {fmtDate(a.due, lang)}</span>}
                     </div>
                   </div>
@@ -460,6 +521,8 @@ export const StudentClasses: React.FC<{ lang: Lang; onOpenTopic: OpenTopic; comp
   };
 
   const openTask = (a: Assignment) => {
+    const lab = labTask(a.ref_id);
+    if (lab) return openLabTask(lab);
     if (a.kind === 'topic') return onOpenTopic(a.ref_id);
     const s = SECTIONS.find((x) => x.id === a.ref_id);
     if (s?.topics[0]) onOpenTopic(s.topics[0].id);

@@ -303,7 +303,18 @@ export const VisualMentor: React.FC<VisualMentorProps> = ({ lang, currentTopic, 
     if (isOpen) setTimeout(() => input.current?.focus(), 50);
   }, [isOpen]);
 
-  const send = async (text?: string) => {
+  // a lab can hand over a program and its error ("ask the mentor" under a console)
+  const sendRef = useRef<(text?: string, ctx?: string) => void>(() => undefined);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ question: string; details: string }>).detail;
+      window.setTimeout(() => sendRef.current(d.question, d.details), 80);
+    };
+    window.addEventListener('ask-mentor', on);
+    return () => window.removeEventListener('ask-mentor', on);
+  }, []);
+
+  const send = async (text?: string, ctx?: string) => {
     const shot = photo;
     const q = (text ?? question).trim() || (shot ? L('Реши задачу с фото', 'Solve the problem in the photo') : '');
     if (!q || loading) return;
@@ -317,7 +328,7 @@ export const VisualMentor: React.FC<VisualMentorProps> = ({ lang, currentTopic, 
       const res = await fetch(MENTOR_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...auth },
-        body: JSON.stringify({ question: q, lang, topic: topic ? topicContext(topic, lang) : null, history, page: { where: page.where, details: page.details.slice(0, 1800) }, image: shot ? { mime: 'image/jpeg', data: shot.data } : undefined }),
+        body: JSON.stringify({ question: q, lang, topic: topic ? topicContext(topic, lang) : null, history, page: { where: page.where, details: (ctx ? `${ctx}\n${page.details}` : page.details).slice(0, 2600) }, image: shot ? { mime: 'image/jpeg', data: shot.data } : undefined }),
       });
       const leftHeader = res.headers.get('X-Mentor-Left');
       if (leftHeader !== null) setLeft(leftHeader === 'Infinity' ? null : Number(leftHeader));
@@ -355,6 +366,8 @@ export const VisualMentor: React.FC<VisualMentorProps> = ({ lang, currentTopic, 
       setLoading(false);
     }
   };
+  sendRef.current = send;
+
 
   if (!isOpen) return null;
   const subj = topic ? SUBJECT[topic.subject] : undefined;
