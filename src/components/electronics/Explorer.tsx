@@ -84,7 +84,7 @@ export const Explorer: React.FC<{ lang: Lang }> = ({ lang }) => {
           [
             ['guide', <GraduationCap key="i" className="w-5 h-5" />, L('Гайд', 'Guide'), L('10 глав: от тока до робота', '10 chapters: from current to a robot')],
             ['lesson', <Cpu key="i" className="w-5 h-5" />, L('Детали в 3D', 'Parts in 3D'), L('29 деталей, викторина и сборка', '29 parts, a quiz and assembly')],
-            ['bench', <Cable key="i" className="w-5 h-5" />, L('Верстак', 'Workbench'), L('9 миссий и свободная сборка', '9 missions and free build')],
+            ['bench', <Cable key="i" className="w-5 h-5" />, L('Верстак', 'Workbench'), L('12 миссий и свободная сборка', '12 missions and free build')],
             ['game', <Gamepad2 key="i" className="w-5 h-5" />, L('Робо-мастерская', 'Robot workshop'), L('игра: заказы и бюджет', 'a game: orders and budgets')],
           ] as [Tab, React.ReactNode, string, string][]
         ).map(([k, icon, title, sub]) => (

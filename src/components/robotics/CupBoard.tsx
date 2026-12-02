@@ -10,7 +10,7 @@ export const CupBoard: React.FC<{ lang: Lang; track: string; compact?: boolean }
   const board = useCup(track);
   if (board === 'missing' || board === null)
     return compact ? null : (
-      <p className="text-sm text-ink-3">{board === 'missing' ? L('Кубок ещё не настроен в базе (нужны миграции 0014 и 0015).', 'The cup is not set up in the database yet (migrations 0014 and 0015).') : L('Таблица появится, когда подключены аккаунты.', 'The table appears once accounts are connected.')}</p>
+      <p className="text-sm text-ink-3">{board === 'missing' ? L('Кубок ещё не настроен в базе (нужны миграции 0014–0016).', 'The cup is not set up in the database yet (migrations 0014–0016).') : L('Таблица появится, когда подключены аккаунты.', 'The table appears once accounts are connected.')}</p>
     );
   const rows = compact ? board.top.slice(0, 5) : board.top;
   return (

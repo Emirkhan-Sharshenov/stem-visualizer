@@ -27,6 +27,9 @@ const BENCH: [string, T2][] = [
   ['alarm', t('Сигнализация', 'Alarm')],
   ['weather', t('Метеостанция', 'Weather station')],
   ['motor', t('Мотор', 'Motor')],
+  ['garland', t('Гирлянда', 'Garland')],
+  ['level', t('Электронный уровень', 'Spirit level')],
+  ['remote', t('Пульт и шаговый мотор', 'Remote and stepper')],
 ];
 const ORDERS: [string, T2][] = [
   ['nightlight', t('Ночник', 'A night light')],
@@ -50,6 +53,8 @@ const PY: [string, T2][] = [
   ['wall', t('Стоп у стены', 'Stop at the wall')],
   ['line', t('По линии', 'Line')],
   ['maze', t('Лабиринт', 'Maze')],
+  ['colors', t('Цвета', 'Colours')],
+  ['olymp', t('Олимпиада: доставка грузов', 'Olympiad: cargo delivery')],
   ['sumo', t('Робо-сумо', 'Robot sumo')],
 ];
 

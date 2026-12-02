@@ -153,6 +153,16 @@ export default function App({ lang, setLang }: AppProps) {
   const [gameLink] = useState(() => {
     const q = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
     // a shared workbench project (#/app?lab=electronics&bench=…) waits for the bench to open
+    // a map drawn in the robot lab (#/app?lab=robotics&map=…)
+    const map = q.get('map');
+    if (map) {
+      try {
+        sessionStorage.setItem('robo-map-share', map);
+        sessionStorage.setItem('lab-intent', JSON.stringify({ mode: 'robotics', tab: 'py', item: 'custom' }));
+      } catch {
+        /* private mode */
+      }
+    }
     const bench = q.get('bench');
     if (bench) {
       try {

@@ -17,6 +17,11 @@ const EXTRA: Record<string, { ru: string; en: string; price: number }> = {
   breadboard: { ru: 'Макетная плата на 400 точек', en: '400-point breadboard', price: 1.5 },
   jumpers: { ru: 'Провода-перемычки (40 шт.)', en: 'Jumper wires (40 pcs)', price: 1.5 },
   usb: { ru: 'USB-кабель для платы', en: 'USB cable for the board', price: 1 },
+  stepper: { ru: 'Шаговый мотор 28BYJ-48 с драйвером ULN2003', en: '28BYJ-48 stepper with a ULN2003 driver', price: 2 },
+  oled: { ru: 'OLED-дисплей 0,96″ 128×64 (I²C)', en: '0.96″ 128×64 OLED display (I²C)', price: 2.5 },
+  neo: { ru: 'Лента WS2812 (NeoPixel), 8 светодиодов', en: 'WS2812 (NeoPixel) strip, 8 LEDs', price: 1.5 },
+  ir: { ru: 'ИК-приёмник VS1838B с пультом', en: 'VS1838B IR receiver with a remote', price: 1 },
+  mpu: { ru: 'Гироскоп-акселерометр MPU-6050 (GY-521)', en: 'MPU-6050 gyro and accelerometer (GY-521)', price: 1.5 },
 };
 /** a workbench part → the handbook item it is */
 const BENCH_ITEM: Partial<Record<CompType, string>> = { led: 'led', pot: 'pot', ldr: 'ldr', pir: 'pir', dht: 'dht11', sonar: 'hcsr04', servo: 'sg90', buzzer: 'buzzer', motor: 'ttmotor', relay: 'relay', lcd: 'lcd1602' };

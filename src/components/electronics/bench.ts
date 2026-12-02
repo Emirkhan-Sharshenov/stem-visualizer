@@ -125,7 +125,7 @@ export const numName = (k: number) => BENCH.nameOf(k);
 
 /* ---------- parts ---------- */
 
-export type CompType = 'led' | 'rgb' | 'button' | 'joy' | 'pot' | 'ldr' | 'pir' | 'dht' | 'sonar' | 'servo' | 'buzzer' | 'motor' | 'relay' | 'lcd';
+export type CompType = 'led' | 'rgb' | 'button' | 'joy' | 'pot' | 'ldr' | 'pir' | 'dht' | 'sonar' | 'servo' | 'buzzer' | 'motor' | 'relay' | 'lcd' | 'stepper' | 'oled' | 'neo' | 'ir' | 'mpu';
 export type Comp = { id: string; type: CompType; x: number; y: number };
 export type Wire = { a: string; b: string };
 
@@ -143,6 +143,11 @@ export const COMP: Record<CompType, { name: T2; group: 'in' | 'out' | 'motion'; 
   buzzer: { name: t('Пищалка', 'Buzzer'), group: 'out', hint: t('«+» на цифровой, «−» на GND. tone(пин, частота).', '“+” to a digital pin, “−” to GND. tone(pin, frequency).'), w: 80, h: 90, pins: [{ id: 'p', label: '+', x: 28 }, { id: 'n', label: '−', x: 52 }] },
   motor: { name: t('Мотор с драйвером', 'Motor with driver'), group: 'motion', hint: t('VCC на 5V, GND на GND, IN1 и IN2 на цифровые (лучше с ~). Скорость = ШИМ на IN1 минус IN2.', 'VCC to 5V, GND to GND, IN1 and IN2 to digital pins (ideally ~). Speed = PWM on IN1 minus IN2.'), w: 140, h: 110, pins: [{ id: 'v', label: 'VCC', x: 25 }, { id: 'g', label: 'GND', x: 52 }, { id: 'a', label: 'IN1', x: 85 }, { id: 'b', label: 'IN2', x: 112 }] },
   relay: { name: t('Реле с лампой', 'Relay with a lamp'), group: 'out', hint: t('VCC на 5V, GND на GND, IN на цифровой. HIGH — лампа горит.', 'VCC to 5V, GND to GND, IN to a digital pin. HIGH lights the lamp.'), w: 120, h: 100, pins: [{ id: 'v', label: 'VCC', x: 25 }, { id: 'g', label: 'GND', x: 50 }, { id: 'i', label: 'IN', x: 75 }] },
+  stepper: { name: t('Шаговый мотор 28BYJ-48', '28BYJ-48 stepper motor'), group: 'motion', hint: t('Драйвер ULN2003: VCC на 5V, GND на GND, IN1–IN4 на четыре цифровых. stepper(IN1, шаги): 2048 шагов — полный оборот, минус — назад.', 'ULN2003 driver: VCC to 5V, GND to GND, IN1–IN4 to four digital pins. stepper(IN1, steps): 2048 steps make a full turn, negative goes back.'), w: 170, h: 120, pins: [{ id: 'v', label: 'VCC', x: 15 }, { id: 'g', label: 'GND', x: 43 }, { id: 'a', label: 'IN1', x: 71 }, { id: 'b', label: 'IN2', x: 99 }, { id: 'c', label: 'IN3', x: 127 }, { id: 'd', label: 'IN4', x: 155 }] },
+  oled: { name: t('OLED-дисплей 128×64', 'OLED display 128×64'), group: 'out', hint: t('I²C, как LCD: GND, VCC, SCL и SDA. oled_text(x, y, текст), oled_line, oled_circle, oled_rect, oled_clear().', 'I²C like the LCD: GND, VCC, SCL and SDA. oled_text(x, y, text), oled_line, oled_circle, oled_rect, oled_clear().'), w: 150, h: 110, pins: [{ id: 'g', label: 'GND', x: 30 }, { id: 'v', label: 'VCC', x: 60 }, { id: 'c', label: 'SCL', x: 90 }, { id: 'd', label: 'SDA', x: 120 }] },
+  neo: { name: t('Лента NeoPixel (8 LED)', 'NeoPixel strip (8 LEDs)'), group: 'out', hint: t('Адресные светодиоды WS2812: 5V, GND, DIN на цифровой. pixel(DIN, номер, r, g, b) — свой цвет каждому, pixels_fill(DIN, r, g, b) — всем.', 'WS2812 addressable LEDs: 5V, GND, DIN to a digital pin. pixel(DIN, index, r, g, b) colours one, pixels_fill(DIN, r, g, b) colours all.'), w: 250, h: 70, pins: [{ id: 'v', label: '5V', x: 40 }, { id: 'd', label: 'DIN', x: 125 }, { id: 'g', label: 'GND', x: 210 }] },
+  ir: { name: t('ИК-приёмник и пульт', 'IR receiver and remote'), group: 'in', hint: t('VS1838B: OUT на цифровой, GND на GND, VCC на 5V. ir_read(OUT) — кнопка пульта («up», «ok», «1»…) или пустая строка.', 'VS1838B: OUT to a digital pin, GND to GND, VCC to 5V. ir_read(OUT) gives the remote button (“up”, “ok”, “1”…) or an empty string.'), w: 90, h: 90, pins: [{ id: 'o', label: 'OUT', x: 20 }, { id: 'g', label: 'GND', x: 45 }, { id: 'v', label: 'VCC', x: 70 }] },
+  mpu: { name: t('Гироскоп MPU-6050', 'MPU-6050 gyroscope'), group: 'in', hint: t('I²C: VCC, GND, SCL и SDA. tilt_x() и tilt_y() — наклон в градусах, gyro_z() — скорость поворота, °/с.', 'I²C: VCC, GND, SCL and SDA. tilt_x() and tilt_y() give the tilt in degrees, gyro_z() the turn rate, °/s.'), w: 110, h: 90, pins: [{ id: 'v', label: 'VCC', x: 16 }, { id: 'g', label: 'GND', x: 42 }, { id: 'c', label: 'SCL', x: 68 }, { id: 'd', label: 'SDA', x: 94 }] },
   lcd: { name: t('Экран LCD 1602', 'LCD 1602 screen'), group: 'out', hint: t('GND, VCC на 5V, SDA на A4, SCL на A5. lcd_print(строка, текст).', 'GND, VCC to 5V, SDA to A4, SCL to A5. lcd_print(row, text).'), w: 210, h: 90, pins: [{ id: 'g', label: 'GND', x: 40 }, { id: 'v', label: 'VCC', x: 70 }, { id: 'd', label: 'SDA', x: 100 }, { id: 'c', label: 'SCL', x: 130 }] },
 };
 
@@ -268,6 +273,24 @@ export function analyse(comps: Comp[], wires: Wire[], lang: Lang): Analysis {
         list = [power('v'), gnd('g'), dig('i', 'IN')];
         sig.push('i');
         break;
+      case 'stepper': {
+        const ins = ['a', 'b', 'c', 'd'].map(g);
+        list = [power('v'), gnd('g'), ...['a', 'b', 'c', 'd'].map((p, i) => dig(p, `IN${i + 1}`)), need(new Set(ins).size === 4 || !ins[0], L('четыре разных вывода', 'four different pins'), L('IN1–IN4 — на разные выводы', 'IN1–IN4 on different pins'))];
+        sig.push('a', 'b', 'c', 'd');
+        break;
+      }
+      case 'neo':
+        list = [power('v'), gnd('g'), dig('d', 'DIN')];
+        sig.push('d');
+        break;
+      case 'ir':
+        list = [power('v'), gnd('g'), dig('o', 'OUT')];
+        sig.push('o');
+        break;
+      case 'oled':
+      case 'mpu':
+        list = [gnd('g'), power('v'), need(g('d') === BENCH.sda, `SDA → ${BENCH.sda}`, L(`SDA — на ${BENCH.sda}`, `SDA to ${BENCH.sda}`)), need(g('c') === BENCH.scl, `SCL → ${BENCH.scl}`, L(`SCL — на ${BENCH.scl}`, `SCL to ${BENCH.scl}`))];
+        break;
       case 'lcd':
         list = [gnd('g'), power('v'), need(g('d') === BENCH.sda, `SDA → ${BENCH.sda}`, L(`SDA — на ${BENCH.sda}`, `SDA to ${BENCH.sda}`)), need(g('c') === BENCH.scl, `SCL → ${BENCH.scl}`, L(`SCL — на ${BENCH.scl}`, `SCL to ${BENCH.scl}`))];
         break;
@@ -305,6 +328,11 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
   const lcd = first('lcd');
   const rgb = first('rgb');
   const joy = first('joy');
+  const stepper = first('stepper');
+  const oled = first('oled');
+  const neo = first('neo');
+  const ir = first('ir');
+  const mpu = first('mpu');
   const knob = pot ?? ldr;
   const knobPin = pot ? 'w' : 'o';
   const py: string[] = [];
@@ -328,6 +356,11 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
   if (motor) (py.push(`IN1 = ${pname(motor, 'a')}`, `IN2 = ${pname(motor, 'b')}`), ch.push(`const int IN1 = ${pname(motor, 'a')}, IN2 = ${pname(motor, 'b')};`), cs.push('  pinMode(IN1, OUTPUT);', '  pinMode(IN2, OUTPUT);'));
   if (relay) (py.push(`RELAY = ${pname(relay, 'i')}`, 'pin_mode(RELAY, OUTPUT)'), ch.push(`const int RELAY = ${pname(relay, 'i')};`), cs.push('  pinMode(RELAY, OUTPUT);'));
   if (lcd) cs.push('  lcd.init();', '  lcd.backlight();');
+  if (stepper) (py.push(`STEP = ${pname(stepper, 'a')}           # ${L('IN1; IN2–IN4 идут следом', 'IN1; IN2–IN4 follow')}`), ch.push('#include <Stepper.h>', `Stepper stepper(2048, ${pname(stepper, 'a')}, ${pname(stepper, 'c')}, ${pname(stepper, 'b')}, ${pname(stepper, 'd')});`), cs.push('  stepper.setSpeed(10);'));
+  if (neo) (py.push(`NEO = ${pname(neo, 'd')}`), ch.push('#include <Adafruit_NeoPixel.h>', `Adafruit_NeoPixel strip(8, ${pname(neo, 'd')}, NEO_GRB + NEO_KHZ800);`), cs.push('  strip.begin();'));
+  if (ir) (py.push(`IR = ${pname(ir, 'o')}`), ch.push('#include <IRremote.hpp>'), cs.push(`  IrReceiver.begin(${pname(ir, 'o')});`));
+  if (oled) (ch.push('#include <Adafruit_SSD1306.h>', 'Adafruit_SSD1306 oled(128, 64, &Wire);'), cs.push('  oled.begin(SSD1306_SWITCHCAPVCC, 0x3C);'));
+  if (mpu) (ch.push('#include <MPU6050_light.h>', 'MPU6050 mpu(Wire);'), cs.push('  Wire.begin();', '  mpu.begin();'));
   if (rgb) (py.push(`R = ${pname(rgb, 'r')}`, `G = ${pname(rgb, 'g')}`, `B = ${pname(rgb, 'b')}`), ch.push(`const int R = ${pname(rgb, 'r')}, G = ${pname(rgb, 'g')}, B = ${pname(rgb, 'b')};`));
   if (joy) (py.push(`JX = ${pname(joy, 'x')}`, `JY = ${pname(joy, 'y')}`, `JSW = ${pname(joy, 's')}`, 'pin_mode(JSW, INPUT_PULLUP)'), ch.push(`const int JX = ${pname(joy, 'x')}, JY = ${pname(joy, 'y')}, JSW = ${pname(joy, 's')};`), cs.push('  pinMode(JSW, INPUT_PULLUP);'));
   cs.push('  Serial.begin(9600);');
@@ -338,6 +371,8 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
   if (pir) (pyLoop.push('motion = digital_read(PIR)'), cl.push('  int motion = digitalRead(PIR);'));
   if (dht) (pyLoop.push('temp = temperature(DHT)', 'hum = humidity(DHT)'), cl.push('  float temp = dht.readTemperature();', '  float hum = dht.readHumidity();'));
   if (joy) (pyLoop.push('jx = analog_read(JX)', 'jy = analog_read(JY)', 'click = digital_read(JSW) == LOW'), cl.push('  int jx = analogRead(JX), jy = analogRead(JY);', '  bool click = digitalRead(JSW) == LOW;'));
+  if (ir) (pyLoop.push(`key = ir_read(IR)                  # ${L('кнопка пульта или ""', 'a remote button or ""')}`), cl.push('  String key = IrReceiver.decode() ? String(IrReceiver.decodedIRData.command) : "";', '  IrReceiver.resume();'));
+  if (mpu) (pyLoop.push('tx = tilt_x()', 'ty = tilt_y()'), cl.push('  mpu.update();', '  float tx = mpu.getAngleX(), ty = mpu.getAngleY();'));
   if (btn) (pyLoop.push('pressed = digital_read(BTN) == LOW   # ' + L('нажата — LOW', 'pressed reads LOW')), cl.push('  bool pressed = digitalRead(BTN) == LOW;'));
   // drive the outputs
   if (led) {
@@ -368,6 +403,23 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
     pyLoop.push(`digital_write(RELAY, HIGH if ${cond} else LOW)`);
     cl.push(`  digitalWrite(RELAY, ${cond === 'True' ? 'HIGH' : cond});`);
   }
+  if (stepper) {
+    if (ir) (pyLoop.push('if key == "right":', '    stepper(STEP, 256)', 'elif key == "left":', '    stepper(STEP, -256)'), cl.push('  if (key == "67") stepper.step(256);', '  if (key == "68") stepper.step(-256);'));
+    else if (btn) (pyLoop.push('if pressed:', '    stepper(STEP, 64)'), cl.push('  if (pressed) stepper.step(64);'));
+    else (pyLoop.push(`stepper(STEP, 512)                 # ${L('четверть оборота', 'a quarter turn')}`, 'delay(500)'), cl.push('  stepper.step(512);', '  delay(500);'));
+  }
+  if (neo) {
+    if (mpu) (pyLoop.push(`lit = max(0, min(8, round((tx + 45) / 90 * 8)))   # ${L('уровень: наклон влево-вправо', 'a level: tilt left and right')}`, 'for i in range(8):', '    if i < lit:', '        pixel(NEO, i, 0, 200, 80)', '    else:', '        pixel(NEO, i, 0, 0, 0)'), cl.push('  int lit = constrain((tx + 45) / 90 * 8, 0, 8);', '  for (int i = 0; i < 8; i++) strip.setPixelColor(i, i < lit ? strip.Color(0, 200, 80) : 0);', '  strip.show();'));
+    else if (knob) (pyLoop.push('lit = value * 9 // 1024', 'for i in range(8):', '    if i < lit:', '        pixel(NEO, i, 255, 120, 0)', '    else:', '        pixel(NEO, i, 0, 0, 0)'), cl.push('  int lit = value * 9 / 1024;', '  for (int i = 0; i < 8; i++) strip.setPixelColor(i, i < lit ? strip.Color(255, 120, 0) : 0);', '  strip.show();'));
+    else (pyLoop.push(`head = (millis() // 120) % 8          # ${L('бегущий огонёк', 'a running light')}`, 'for i in range(8):', '    pixel(NEO, i, 0, 0, 0)', 'pixel(NEO, head, 255, 40, 200)'), cl.push('  int head = (millis() / 120) % 8;', '  strip.clear();', '  strip.setPixelColor(head, strip.Color(255, 40, 200));', '  strip.show();'));
+  }
+  if (oled) {
+    const v = mpu ? '"X " + str(round(tx)) + "  Y " + str(round(ty))' : sonar ? '"Dist " + str(round(cm)) + " cm"' : dht ? '"T " + str(round(temp)) + " C"' : knob ? '"Value " + str(value)' : ir ? '"Key: " + key' : '"Hello, robot!"';
+    pyLoop.push('oled_clear()', `oled_text(0, 0, ${v})`);
+    if (mpu) pyLoop.push(`oled_circle(64 + round(tx), 40 + round(ty) // 2, 6)   # ${L('пузырёк уровня', 'a spirit-level bubble')}`);
+    else pyLoop.push('oled_rect(0, 30, (millis() // 20) % 128, 10)');
+    cl.push('  oled.clearDisplay();', '  oled.setCursor(0, 0);', `  oled.print(${mpu ? '"X " + String(tx, 0)' : '"Hello, robot!"'});`, '  oled.display();');
+  }
   if (lcd) {
     const r0 = dht ? `"T " + str(round(temp)) + "C  H " + str(round(hum)) + "%"` : sonar ? `"Dist " + str(round(cm)) + " cm"` : knob ? `"Value " + str(value)` : `"Hello, robot!"`;
     pyLoop.push(`lcd_print(0, ${r0})`, `lcd_print(1, "t = " + str(millis() // 1000) + " s")`);
@@ -380,12 +432,12 @@ export function autoProgram(comps: Comp[], an: Analysis, lang: Lang): { py: stri
     else (pyLoop.push('tone(BUZZ, 880, 100)', 'delay(900)'), cl.push('  tone(BUZZ, 880, 100); delay(900);'));
   }
   // report to the serial monitor
-  const show = sonar ? 'cm' : dht ? 'temp' : knob ? 'value' : joy ? 'jx, jy' : pir ? 'motion' : btn ? 'pressed' : null;
+  const show = sonar ? 'cm' : dht ? 'temp' : knob ? 'value' : mpu ? 'tx, ty' : joy ? 'jx, jy' : ir ? 'key' : pir ? 'motion' : btn ? 'pressed' : null;
   if (show) {
     // every tenth pass, so the monitor stays readable
     py.push('n = 0');
     pyLoop.push('n += 1', 'if n % 10 == 0:', `    print(${show})`);
-    cl.push(`  Serial.println(${show === 'jx, jy' ? 'jx' : show});`);
+    cl.push(`  Serial.println(${show === 'jx, jy' ? 'jx' : show === 'tx, ty' ? 'tx' : show});`);
   }
   pyLoop.push('delay(50)');
   cl.push('  delay(50);');
@@ -408,6 +460,11 @@ export interface Inputs {
   joyX: number;
   joyY: number;
   joyPressed: boolean;
+  /** the last remote button pressed, taken by ir_read */
+  irKey: string;
+  tiltX: number;
+  tiltY: number;
+  gyroZ: number;
 }
 
 export interface BoardState {
@@ -417,6 +474,12 @@ export interface BoardState {
   tones: Map<number, { freq: number; until: number }>;
   servo: Map<number, number>;
   lcd: [string, string];
+  /** stepper shaft angle (degrees) by its IN1 pin, and steps still to go */
+  steps: Map<number, { deg: number; left: number }>;
+  /** NeoPixel colours by DIN pin */
+  neo: Map<number, [number, number, number][]>;
+  /** what is drawn on the OLED */
+  oled: OledOp[];
   serial: string[];
   t: number;
   status: 'run' | 'done' | 'error' | 'stopped';
@@ -424,6 +487,8 @@ export interface BoardState {
   line: number;
   warned: Set<string>;
 }
+
+export type OledOp = { k: 'text'; x: number; y: number; s: string } | { k: 'line'; x: number; y: number; x2: number; y2: number } | { k: 'circle'; x: number; y: number; r: number } | { k: 'rect'; x: number; y: number; w: number; h: number };
 
 export const API: { sig: string; ru: string; en: string }[] = [
   { sig: 'pin_mode(13, OUTPUT)', ru: 'вывод — выход (OUTPUT), вход (INPUT) или вход с подтяжкой (INPUT_PULLUP)', en: 'a pin as output (OUTPUT), input (INPUT) or input with pull-up (INPUT_PULLUP)' },
@@ -438,6 +503,11 @@ export const API: { sig: string; ru: string; en: string }[] = [
   { sig: 'tone(8, 440, 200)', ru: 'звук: вывод, частота Гц, длительность мс', en: 'sound: pin, frequency Hz, duration ms' },
   { sig: 'temperature(4)', ru: 'температура DHT11, °C (и humidity)', en: 'DHT11 temperature, °C (and humidity)' },
   { sig: 'lcd_print(0, "Hi")', ru: 'текст на экран: строка 0 или 1', en: 'text on the screen: row 0 or 1' },
+  { sig: 'oled_text(0, 0, "Hi")', ru: 'OLED 128×64: текст в точке x, y; ещё oled_line, oled_circle, oled_rect, oled_clear', en: 'OLED 128×64: text at x, y; also oled_line, oled_circle, oled_rect, oled_clear' },
+  { sig: 'pixel(6, 0, 255, 0, 0)', ru: 'NeoPixel: вывод, номер 0–7, красный, зелёный, синий; pixels_fill(6, r, g, b) — все', en: 'NeoPixel: pin, index 0–7, red, green, blue; pixels_fill(6, r, g, b) sets all' },
+  { sig: 'stepper(8, 512)', ru: 'шаговый мотор: вывод IN1, шаги (2048 = оборот)', en: 'stepper: the IN1 pin, steps (2048 = one turn)' },
+  { sig: 'ir_read(2)', ru: 'кнопка ИК-пульта: "up", "down", "left", "right", "ok", "1"…"9" или ""', en: 'IR remote button: "up", "down", "left", "right", "ok", "1"…"9" or ""' },
+  { sig: 'tilt_x()', ru: 'наклон MPU-6050, градусы (и tilt_y, gyro_z)', en: 'MPU-6050 tilt, degrees (and tilt_y, gyro_z)' },
   { sig: 'print(x)', ru: 'вывести в монитор порта', en: 'print to the serial monitor' },
 ];
 
@@ -462,7 +532,7 @@ export class BoardSim {
     this.comps = comps;
     this.an = an;
     this.inputs = inputs;
-    this.st = { digital: new Map(), pwm: new Map(), modes: new Map(), tones: new Map(), servo: new Map(), lcd: ['', ''], serial: [], t: 0, status: 'run', err: null, line: 0, warned: new Set() };
+    this.st = { digital: new Map(), pwm: new Map(), modes: new Map(), tones: new Map(), servo: new Map(), lcd: ['', ''], steps: new Map(), neo: new Map(), oled: [], serial: [], t: 0, status: 'run', err: null, line: 0, warned: new Set() };
     try {
       this.gen = run(compile(src, lang), this.host(), lang, debug);
     } catch (e) {
@@ -600,6 +670,55 @@ export class BoardSim {
           this.st.lcd = ['', ''];
           return null;
         },
+        stepper: (a: Val[], line: number) => {
+          const k = this.pin(a[0], line);
+          const s = this.on(k);
+          if (s?.comp.type !== 'stepper' || s.pin !== 'a') {
+            this.warn(`st${k}`, this.L(`На ${numName(k)} нет вывода IN1 шагового мотора`, `${numName(k)} is not the IN1 of a stepper`));
+            return null;
+          }
+          const m = this.st.steps.get(k) ?? { deg: 0, left: 0 };
+          m.left += num(a[1]);
+          this.st.steps.set(k, m);
+          // the motor turns about 15 revolutions a minute: the program waits while it does
+          this.pt += Math.abs(num(a[1])) / 512;
+          return null;
+        },
+        pixel: (a: Val[], line: number) => {
+          const k = this.pin(a[0], line);
+          if (this.on(k)?.comp.type !== 'neo') this.warn(`np${k}`, this.L(`На ${numName(k)} нет ленты NeoPixel (DIN)`, `No NeoPixel strip (DIN) on ${numName(k)}`));
+          const i = Math.round(num(a[1]));
+          if (i < 0 || i > 7) throw new PyError(this.L(`В ленте 8 светодиодов: номер 0–7, а не ${i}`, `The strip has 8 LEDs: index 0–7, not ${i}`), line);
+          const px = this.st.neo.get(k) ?? Array.from({ length: 8 }, () => [0, 0, 0] as [number, number, number]);
+          const c = (v: Val) => Math.max(0, Math.min(255, Math.round(num(v))));
+          px[i] = [c(a[2]), c(a[3]), c(a[4])];
+          this.st.neo.set(k, px);
+          return null;
+        },
+        pixels_fill: (a: Val[], line: number) => {
+          const k = this.pin(a[0], line);
+          const c = (v: Val) => Math.max(0, Math.min(255, Math.round(num(v))));
+          this.st.neo.set(k, Array.from({ length: 8 }, () => [c(a[1]), c(a[2]), c(a[3])] as [number, number, number]));
+          return null;
+        },
+        ir_read: (a: Val[], line: number) => {
+          const k = this.pin(a[0], line);
+          if (this.on(k)?.comp.type !== 'ir') {
+            this.warn(`ir${k}`, this.L(`На ${numName(k)} нет ИК-приёмника`, `No IR receiver on ${numName(k)}`));
+            return '';
+          }
+          const key = this.inputs.irKey;
+          this.inputs.irKey = '';
+          return key;
+        },
+        tilt_x: () => this.mpu(() => Math.round(this.inputs.tiltX + (Math.random() - 0.5) * 0.6)),
+        tilt_y: () => this.mpu(() => Math.round(this.inputs.tiltY + (Math.random() - 0.5) * 0.6)),
+        gyro_z: () => this.mpu(() => Math.round(this.inputs.gyroZ)),
+        oled_clear: () => ((this.st.oled = []), this.oledCheck(), null),
+        oled_text: (a: Val[]) => (this.oledOp({ k: 'text', x: num(a[0]), y: num(a[1]), s: fmtVal(a[2] ?? '').slice(0, 21) }), null),
+        oled_line: (a: Val[]) => (this.oledOp({ k: 'line', x: num(a[0]), y: num(a[1]), x2: num(a[2]), y2: num(a[3]) }), null),
+        oled_circle: (a: Val[]) => (this.oledOp({ k: 'circle', x: num(a[0]), y: num(a[1]), r: num(a[2]) }), null),
+        oled_rect: (a: Val[]) => (this.oledOp({ k: 'rect', x: num(a[0]), y: num(a[1]), w: num(a[2]), h: num(a[3]) }), null),
         print: (a: Val[]) => {
           this.log(a.map(fmtVal).join(' '));
           return null;
@@ -612,6 +731,7 @@ export class BoardSim {
   step(dt: number) {
     if (this.st.status !== 'run' || this.waitStep) return;
     this.st.t += dt;
+    this.spinSteppers(dt);
     this.st.tones.forEach((v, k) => v.until < this.pt && this.st.tones.delete(k));
     if (!this.gen) return;
     let ticks = 0;
@@ -643,6 +763,31 @@ export class BoardSim {
         return;
       }
     }
+  }
+
+  private mpu(read: () => number) {
+    if (!this.comps.some((c) => c.type === 'mpu' && this.an.valid[c.id])) {
+      this.warn('mpu', this.L(`Гироскоп не подключён (питание, SDA → ${BENCH.sda}, SCL → ${BENCH.scl})`, `The gyroscope is not wired (power, SDA → ${BENCH.sda}, SCL → ${BENCH.scl})`));
+      return 0;
+    }
+    return read();
+  }
+  private oledCheck() {
+    if (!this.comps.some((c) => c.type === 'oled' && this.an.valid[c.id])) this.warn('oled', this.L(`OLED не подключён (GND, питание, SDA → ${BENCH.sda}, SCL → ${BENCH.scl})`, `The OLED is not wired (GND, power, SDA → ${BENCH.sda}, SCL → ${BENCH.scl})`));
+  }
+  private oledOp(op: OledOp) {
+    this.oledCheck();
+    this.st.oled.push(op);
+    if (this.st.oled.length > 60) this.st.oled.splice(0, this.st.oled.length - 60);
+  }
+  /** turn the stepper shafts toward their targets */
+  spinSteppers(dt: number) {
+    this.st.steps.forEach((m) => {
+      if (!m.left) return;
+      const go = Math.sign(m.left) * Math.min(Math.abs(m.left), 512 * dt);
+      m.left -= go;
+      m.deg += (go / 2048) * 360;
+    });
   }
 
   stop() {

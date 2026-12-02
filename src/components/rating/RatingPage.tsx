@@ -320,6 +320,7 @@ const CUP_TRACKS: [string, string, string][] = [
   ['sharp', 'Прямые углы', 'Right angles'],
   ['pymaze', 'Лабиринт · Python', 'Maze · Python'],
   ['sumo', 'Робо-сумо', 'Robot sumo'],
+  ['olymp', 'Олимпиада', 'Olympiad'],
 ];
 const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
@@ -329,6 +330,8 @@ const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
       <p className="text-[14px] text-ink-2 leading-relaxed">
         {track === 'pymaze'
           ? L('Кто быстрее всех выведет робота из лабиринта программой на Python? Лаборатория «Робот-конструктор» → «Код на Python» → «Лабиринт». Лучшее время недели попадёт сюда.', 'Who gets the robot out of the maze fastest with a Python program? Robot lab → Python code → Maze. Your best time of the week lands here.')
+          : track === 'olymp'
+            ? L('Олимпиада по робототехнике: забери три груза и вернись на базу быстрее всех. «Код на Python» → «Олимпиада».', 'A robotics olympiad: pick up three loads and get back to base fastest. Python code → Olympiad.')
           : track === 'sumo'
             ? L('Робо-сумо: напиши на Python программу, которая быстрее всех вытолкнет соперника с ринга. «Код на Python» → «Робо-сумо». Считается самая быстрая победа недели.', 'Robot sumo: write a Python program that pushes the rival out of the ring fastest. Python code → Robot sumo. The fastest win of the week counts.')
             : L('Кто быстрее всех проведёт робота по линии? Настрой регулятор в лаборатории «Робот-конструктор» → «Езда по линии» — лучший круг недели попадёт сюда. В понедельник таблица начинается заново.', 'Who drives the robot round the line fastest? Tune the controller in the Robot lab → Line following: your best lap of the week lands here. The table restarts on Monday.')}
@@ -339,7 +342,7 @@ const CupView: React.FC<{ lang: Lang }> = ({ lang }) => {
             {lang === 'ru' ? ru : en}
           </Button>
         ))}
-        <Button size="sm" variant="ghost" className="text-xs ml-auto" onPress={() => openLabTask({ key: 'cup', group: { ru: '', en: '' }, title: { ru: '', en: '' }, mode: 'robotics', ...(track === 'pymaze' ? { tab: 'py', item: 'maze' } : track === 'sumo' ? { tab: 'py', item: 'sumo' } : { tab: 'line' }) })}>
+        <Button size="sm" variant="ghost" className="text-xs ml-auto" onPress={() => openLabTask({ key: 'cup', group: { ru: '', en: '' }, title: { ru: '', en: '' }, mode: 'robotics', ...(track === 'pymaze' ? { tab: 'py', item: 'maze' } : track === 'sumo' ? { tab: 'py', item: 'sumo' } : track === 'olymp' ? { tab: 'py', item: 'olymp' } : { tab: 'line' }) })}>
           {track === 'sumo' ? L('На ринг →', 'To the ring →') : track === 'pymaze' ? L('В лабиринт →', 'To the maze →') : L('Проехать круг →', 'Drive a lap →')}
         </Button>
       </div>

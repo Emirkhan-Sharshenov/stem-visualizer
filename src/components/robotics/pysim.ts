@@ -2,7 +2,7 @@
 // Kept free of React so the example programs can be checked headless.
 
 import { compile, fmtVal, PyError, run, Val, Yield } from './py';
-import { bodyCorners, clampPower, hitsWall, lightAt, makeRobot, nearestAround, onRobot, RANGE_MAX, rangeAt, Robot, ROOMS, Seg, stepRobot, Track, TRACKS, Vec } from './robot';
+import { bodyCorners, customTrack, clampPower, hitsWall, lightAt, makeRobot, nearestAround, onRobot, RANGE_MAX, rangeAt, Robot, ROOMS, Seg, stepRobot, Track, TRACKS, Vec } from './robot';
 
 type T2 = { ru: string; en: string };
 export const PY_DT = 1 / 240;
@@ -28,6 +28,10 @@ export interface World {
   exit?: { x: number; y: number; r: number };
   /** stop this far from the wall ahead, cm */
   stopAt?: number;
+  /** an olympiad task: points for the cargo, the return to base and the time, as at robot contests */
+  olymp?: boolean;
+  /** coloured squares on the floor, read by color(); the robot must stop on the red one */
+  colors?: boolean;
   /** a sumo ring: a dark disc with a white edge and a rival robot on it */
   sumo?: { x: number; y: number; r: number };
   cone: number;
@@ -172,6 +176,57 @@ while True:
 `,
   },
   {
+    id: 'olymp',
+    name: { ru: 'Олимпиада', en: 'Olympiad' },
+    goal: {
+      ru: 'Задача в духе олимпиад по робототехнике: забери три груза по порядку (жёлтые звёзды), объедь склад в центре и вернись на базу (оранжевый круг). Баллы: 15 за каждый груз, 25 за возвращение и до 30 за скорость. Удар о стену заканчивает попытку.',
+      en: 'A task in the spirit of robotics contests: pick up three loads in order (the yellow stars), go round the warehouse in the middle and return to base (the orange circle). Points: 15 per load, 25 for the return and up to 30 for speed. Hitting a wall ends the attempt.',
+    },
+    start: { x: 25, y: 125, th: UP },
+    walls: [...BORDER, ...box(90, 60, 150, 100)],
+    stars: [{ x: 25, y: 40 }, { x: 200, y: 40 }, { x: 200, y: 120 }],
+    exit: { x: 25, y: 125, r: 14 },
+    olymp: true,
+    cone: 0.26,
+    starter: `# Первый груз прямо впереди. Допиши маршрут дальше
+forward(85)
+right(90)
+`,
+    example: `# Маршрут: вверх, направо, вниз и обратно на базу
+def leg(d):
+    forward(d, 70)
+    right(90, 70)
+
+leg(85)
+leg(175)
+leg(80)
+forward(175, 70)
+`,
+  },
+  {
+    id: 'colors',
+    name: { ru: 'Цвета', en: 'Colours' },
+    goal: {
+      ru: 'На полу четыре цветных квадрата, и каждый запуск они меняются местами. Датчик цвета color() говорит, что под роботом: "red", "green", "blue", "yellow" или "white". Остановись точно на красном.',
+      en: 'Four coloured squares lie on the floor, and every run they swap places. The colour sensor color() says what is under the robot: "red", "green", "blue", "yellow" or "white". Stop right on the red one.',
+    },
+    start: { x: 22, y: 75, th: 0 },
+    walls: [],
+    colors: true,
+    cone: 0.26,
+    starter: `# Едем вперёд и печатаем, какой цвет под датчиком
+for i in range(8):
+    forward(25)
+    print(color())
+`,
+    example: `# Едем, пока не увидим красный, — и стоп
+while color() != "red":
+    motors(35, 35)
+stop()
+print("Красный найден!")
+`,
+  },
+  {
     id: 'sumo',
     name: { ru: 'Робо-сумо', en: 'Robot sumo' },
     goal: {
@@ -213,6 +268,33 @@ while True:
 `,
   },
   {
+    id: 'custom',
+    name: { ru: 'Своя карта', en: 'My map' },
+    goal: {
+      ru: 'Нарисуй свою карту: стены и финиш — для лабиринта, или линию — для гонки. Поставь старт, напиши программу и поделись картой с друзьями по ссылке.',
+      en: 'Draw your own map: walls and a finish for a maze, or a line for a race. Place the start, write a program and share the map with friends by a link.',
+    },
+    start: { x: 30, y: 30, th: 0 },
+    walls: BORDER,
+    cone: 0.2,
+    starter: `# Правило правой руки: подойдёт для большинства лабиринтов
+while True:
+    if sonar() < 16:
+        motors(-33, 33)
+    elif sonar_right() > 45:
+        motors(60, 12)
+    else:
+        motors(60, 60)
+`,
+    example: `# Для линии: П-регулятор на двух датчиках
+speed = 45
+kp = 0.5
+while True:
+    e = light_left() - light_right()
+    motors(speed + kp * e, speed - kp * e)
+`,
+  },
+  {
     id: 'free',
     name: { ru: 'Песочница', en: 'Sandbox' },
     goal: { ru: 'Свободное поле: рисуй узоры следом робота. Попробуй спираль, цветок из квадратов или свою функцию def.', en: 'An open field: draw patterns with the robot’s trail. Try a spiral, a flower of squares or your own def function.' },
@@ -237,6 +319,29 @@ for k in range(6):
   },
 ];
 
+/** a map drawn by a learner: walls, a line to follow, the start and the finish (all in cm) */
+export interface CustomMap {
+  walls: [number, number, number, number][];
+  line: [number, number][];
+  start: [number, number, number];
+  exit: [number, number] | null;
+}
+export const EMPTY_MAP: CustomMap = { walls: [], line: [], start: [30, 30, 0], exit: null };
+
+/** the world for a drawn map, built on the "custom" mission's texts and programs */
+export function customWorld(m: CustomMap): World {
+  const base = WORLDS.find((w) => w.id === 'custom')!;
+  const track = customTrack(m.line.map(([x, y]) => ({ x, y }))) ?? undefined;
+  const walls: Seg[] = [...BORDER, ...m.walls.map(([a, b, c, d]) => [{ x: a, y: b }, { x: c, y: d }] as Seg)];
+  return {
+    ...base,
+    walls: track ? [] : walls,
+    track,
+    start: track ? track.start : { x: m.start[0], y: m.start[1], th: (m.start[2] * Math.PI) / 180 },
+    exit: !track && m.exit ? { x: m.exit[0], y: m.exit[1], r: 14 } : undefined,
+  };
+}
+
 export type PyStatus = 'run' | 'done' | 'win' | 'crash' | 'error' | 'lost' | 'timeout' | 'stopped';
 
 type Pending = { t: 'move'; sign: number; dist: number; e0: number; top: number; settle: number } | { t: 'turn'; top: number; settle: number } | { t: 'wait'; until: number };
@@ -257,6 +362,13 @@ export class PySim {
   offFor = 0;
   restFor = 0;
   hd: number;
+  /** this run's floor squares */
+  tiles: { x: number; c: string }[] = [];
+  private onRed = 0;
+  /** values the program sends to plot(), up to three series, and the sensors recorded as the robot drives */
+  plots: number[][] = [];
+  hist: { front: number[]; ll: number[]; lr: number[]; vl: number[]; vr: number[] } = { front: [], ll: [], lr: [], vl: [], vr: [] };
+  private histT = 0;
   /** the rival in the sumo ring */
   foe: Robot | null = null;
   private foeTurn = 1;
@@ -272,18 +384,35 @@ export class PySim {
   debug = false;
   waitStep = false;
   vars: [string, string][] = [];
-  constructor(w: World, src: string | null, lang: 'ru' | 'en', debug = false) {
+  /** in a duel the rival is another learner's program: a second simulation that drives `foe` */
+  rival: PySim | null = null;
+  constructor(w: World, src: string | null, lang: 'ru' | 'en', debug = false, foeSrc?: string) {
     this.debug = debug;
     this.w = w;
     this.lang = lang;
     this.r = makeRobot(w.start.x, w.start.y, w.start.th);
     this.hd = w.start.th;
+    if (w.colors) {
+      const cs = ['red', 'green', 'blue', 'yellow'].sort(() => Math.random() - 0.5);
+      this.tiles = cs.map((c, i) => ({ x: 70 + i * 45, c }));
+    }
     if (w.sumo) {
       // the rival starts somewhere on the far half of the ring, turned any way
       const an = (Math.random() - 0.5) * 2.2;
       this.foe = makeRobot(w.sumo.x + Math.cos(an) * 34, w.sumo.y + Math.sin(an) * 34, Math.random() * Math.PI * 2);
       this.foeTurn = Math.random() < 0.5 ? 1 : -1;
       this.foePow = 55 + Math.random() * 20;
+      if (foeSrc !== undefined) {
+        // a fair bout: face to face across the centre lines, as in a real tournament
+        // (each turned a little at random, so two equal programs do not always stall)
+        const j = () => (Math.random() - 0.5) * 0.35;
+        const th = j();
+        this.r = makeRobot(w.sumo.x - 35, w.sumo.y, th);
+        this.hd = th;
+        this.rival = new PySim({ ...w, start: { x: w.sumo.x + 35, y: w.sumo.y, th: Math.PI + j() } }, foeSrc, lang);
+        this.rival.foe = this.r;
+        this.foe = this.rival.r;
+      }
     }
     if (src === null) {
       this.status = 'stopped';
@@ -311,7 +440,16 @@ export class PySim {
   sensors(): Vec[] {
     return [onRobot(this.r, 8, -2), onRobot(this.r, 8, 2)];
   }
+  /** the colour under a point of the floor */
+  colorAt(p: Vec) {
+    const t = this.tiles.find((q) => Math.abs(p.x - q.x) < 15 && Math.abs(p.y - 75) < 15);
+    return t ? t.c : 'white';
+  }
   light(p: Vec) {
+    if (this.w.colors) {
+      const c = this.colorAt(p);
+      return Math.round((c === 'white' ? 92 : c === 'yellow' ? 80 : c === 'green' ? 45 : c === 'red' ? 35 : 25) + (Math.random() - 0.5) * 2);
+    }
     const g = this.w.sumo;
     if (g) return Math.round((Math.hypot(p.x - g.x, p.y - g.y) > g.r - 5 ? 92 : 10) + (Math.random() - 0.5) * 2);
     return this.w.track ? Math.round(lightAt(this.w.track, p) + (Math.random() - 0.5) * 2) : 92;
@@ -409,6 +547,15 @@ export class PySim {
         },
         stop: () => ((this.r.pl = this.r.pr = 0), null),
         distance: () => this.range('front'),
+        color: () => this.colorAt(onRobot(this.r, 8, 0)),
+        plot: (a: Val[]) => {
+          a.slice(0, 3).forEach((v, i) => {
+            const s = (this.plots[i] ??= []);
+            s.push(typeof v === 'number' ? v : typeof v === 'boolean' ? (v ? 1 : 0) : 0);
+            if (s.length > 600) s.splice(0, 200);
+          });
+          return null;
+        },
         sonar: () => this.range('front'),
         sonar_right: () => this.range('right'),
         sonar_left: () => this.range('left'),
@@ -533,7 +680,10 @@ export class PySim {
       if (this.ctrl >= PY_CTRL && this.status === 'run') {
         this.ctrl -= PY_CTRL;
         this.control();
-        if (this.foe) this.foeBrain();
+        if (this.rival) {
+          this.rival.t = this.t;
+          if (this.rival.status === 'run') this.rival.control();
+        } else if (this.foe) this.foeBrain();
         if ((this.status as PyStatus) === 'error') return;
       }
       const was = this.foe && [this.r.x, this.r.y, this.foe.x, this.foe.y];
@@ -543,6 +693,7 @@ export class PySim {
         this.shove(was[0], was[1], was[2], was[3]);
       }
       this.t += PY_DT;
+      this.record();
       this.check();
       if (this.status !== 'run' && this.status !== 'done') {
         if (this.status !== 'win' || this.foe) this.r.pl = this.r.pr = 0;
@@ -556,12 +707,40 @@ export class PySim {
     }
   }
 
+  /** the sensors over time, for the chart under the field */
+  private record() {
+    this.histT += PY_DT;
+    if (this.histT < 0.05) return;
+    this.histT = 0;
+    const h = this.hist;
+    const push = (a: number[], v: number) => {
+      a.push(v);
+      if (a.length > 600) a.splice(0, 200);
+    };
+    if (this.w.walls.length || this.foe) push(h.front, Math.min(150, this.range('front')));
+    if (this.w.track || this.w.sumo || this.w.colors) {
+      const [a, b] = this.sensors();
+      push(h.ll, this.light(a));
+      push(h.lr, this.light(b));
+    }
+    push(h.vl, this.r.vl);
+    push(h.vr, this.r.vr);
+  }
+
   /** a program that ended: decide the outcome once the robot has rolled to a stop */
   private finishedEarly() {
     const r = this.r;
     if (Math.abs(r.vl) + Math.abs(r.vr) > 0.3) return false;
     const w = this.w;
     if (w.sumo) return false; // the bout goes on until someone is out of the ring
+    if (w.olymp) {
+      this.status = 'stopped';
+      return true;
+    }
+    if (w.colors) {
+      this.status = this.colorAt(onRobot(r, 8, 0)) === 'red' ? 'win' : 'stopped';
+      return true;
+    }
     if (w.stars) this.status = this.got >= w.stars.length ? 'win' : 'done';
     else if (w.stopAt !== undefined) this.status = Math.abs(this.range('front') - w.stopAt) <= 2 ? 'win' : 'done';
     else this.status = 'done';
@@ -581,6 +760,12 @@ export class PySim {
       this.status = 'lost';
       return;
     }
+    if (w.colors && this.status === 'run') {
+      // a program that keeps running wins once the robot rests on red
+      const rest = Math.abs(r.vl) + Math.abs(r.vr) < 0.3;
+      this.onRed = rest && this.t > 0.5 && this.colorAt(onRobot(r, 8, 0)) === 'red' ? this.onRed + PY_DT : 0;
+      if (this.onRed > 0.6) this.status = 'win';
+    }
     if (w.sumo && this.foe) {
       const g = w.sumo;
       if (Math.hypot(r.x - g.x, r.y - g.y) > g.r + 2) this.status = 'lost';
@@ -592,7 +777,7 @@ export class PySim {
       const s = w.stars[this.got];
       if (s && Math.hypot(r.x - s.x, r.y - s.y) < 9) this.got++;
     }
-    if (w.exit && Math.hypot(r.x - w.exit.x, r.y - w.exit.y) < w.exit.r) this.status = 'win';
+    if (w.exit && Math.hypot(r.x - w.exit.x, r.y - w.exit.y) < w.exit.r && (!w.olymp || this.got >= (w.stars?.length ?? 0))) this.status = 'win';
     if (w.stopAt !== undefined && this.status === 'run') {
       // a program that keeps running (a regulator in a loop) wins once the robot rests in the zone
       const rest = Math.abs(r.vl) + Math.abs(r.vr) < 0.3;
@@ -616,7 +801,14 @@ export class PySim {
       if (this.offFor > 1) this.status = 'lost';
       if (this.prog >= N - 2) this.status = 'win';
     }
-    if (this.t > 180) this.status = 'timeout';
+    if (this.t > (w.olymp ? 90 : 180)) this.status = 'timeout';
+  }
+
+  /** olympiad points: 15 per load, 25 for the return, up to 30 for speed */
+  score() {
+    if (!this.w.olymp) return 0;
+    const back = this.status === 'win';
+    return this.got * 15 + (back ? 25 : 0) + (back ? Math.max(0, Math.round(30 - Math.max(0, this.t - 20))) : 0);
   }
 
   lapShare() {

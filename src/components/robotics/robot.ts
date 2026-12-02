@@ -140,6 +140,22 @@ function buildTrack(id: string, name: Track['name'], fn: (t: number) => Vec, sta
   return { id, name, pts, length, grid, stars, start: { x: s.x, y: s.y, th: Math.atan2(s2.y - s.y, s2.x - s.x) } };
 }
 
+/** a closed line through the points a learner clicked, smoothed (Catmull-Rom) */
+export function customTrack(pts: Vec[]): Track | null {
+  if (pts.length < 3) return null;
+  const n = pts.length;
+  const at = (i: number) => pts[((i % n) + n) % n];
+  const fn = (t: number): Vec => {
+    const f = t * n;
+    const i = Math.floor(f);
+    const u = f - i;
+    const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const c = (a: number, b: number, c2: number, d: number) => 0.5 * (2 * b + (-a + c2) * u + (2 * a - 5 * b + 4 * c2 - d) * u * u + (-a + 3 * b - 3 * c2 + d) * u * u * u);
+    return { x: c(p0.x, p1.x, p2.x, p3.x), y: c(p0.y, p1.y, p2.y, p3.y) };
+  };
+  return buildTrack('custom', { ru: 'Своя трасса', en: 'Custom track' }, fn, [999, 999, 999], 0.02);
+}
+
 function segDist(p: Vec, a: Vec, b: Vec) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;

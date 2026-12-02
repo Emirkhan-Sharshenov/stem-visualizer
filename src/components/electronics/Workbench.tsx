@@ -19,8 +19,8 @@ const t = (ru: string, en: string): T2 => ({ ru, en });
 
 /* ---------- missions ---------- */
 
-type Watch = { toggles: number; last: number; pressedLit: boolean; pwmSeen: Set<number>; servoSeen: Set<number>; beepNear: boolean; lampDark: boolean; alarm: boolean; lcdTemp: boolean; motorSpun: boolean };
-const freshWatch = (): Watch => ({ toggles: 0, last: -1, pressedLit: false, pwmSeen: new Set(), servoSeen: new Set(), beepNear: false, lampDark: false, alarm: false, lcdTemp: false, motorSpun: false });
+type Watch = { toggles: number; last: number; pressedLit: boolean; pwmSeen: Set<number>; servoSeen: Set<number>; beepNear: boolean; lampDark: boolean; alarm: boolean; lcdTemp: boolean; motorSpun: boolean; neoHeads: Set<number>; levels: Set<number>; stepDirs: Set<number> };
+const freshWatch = (): Watch => ({ toggles: 0, last: -1, pressedLit: false, pwmSeen: new Set(), servoSeen: new Set(), beepNear: false, lampDark: false, alarm: false, lcdTemp: false, motorSpun: false, neoHeads: new Set(), levels: new Set(), stepDirs: new Set() });
 
 interface Mission {
   id: string;
@@ -127,6 +127,36 @@ const MISSIONS: Mission[] = [
     done: (w) => w.motorSpun,
   },
   {
+    id: 'garland',
+    name: t('10. Гирлянда', '10. Garland'),
+    goal: t('Запусти бегущий огонёк по ленте NeoPixel.', 'Run a light along a NeoPixel strip.'),
+    idea: t('В адресной ленте у каждого светодиода свой маленький чип: по одному проводу DIN плата передаёт цвет каждому по очереди. Поэтому 8 (или 300) светодиодов занимают один вывод.', 'In an addressable strip every LED has its own tiny chip: over one DIN wire the board sends a colour to each in turn. That is why 8 (or 300) LEDs take a single pin.'),
+    steps: [t('Лента: 5V → 5V, DIN → D6, GND → GND.', 'Strip: 5V → 5V, DIN → D6, GND → GND.'), t('Запусти: огонёк побежит по ленте.', 'Run it: the light runs along the strip.'), t('В коде поменяй цвет (255, 40, 200) и скорость 120 — сделай свою гирлянду.', 'Change the colour (255, 40, 200) and the speed 120 in the code: make your own garland.')],
+    parts: ['neo'],
+    solution: [{ v: '5V', d: 'D6', g: 'GND' }],
+    done: (w) => w.neoHeads.size >= 5,
+  },
+  {
+    id: 'level',
+    name: t('11. Электронный уровень', '11. Spirit level'),
+    goal: t('Наклоняй гироскоп — лента и экран показывают наклон.', 'Tilt the gyroscope: the strip and the screen show the tilt.'),
+    idea: t('MPU-6050 измеряет ускорение и скорость поворота по трём осям. По тому, куда тянет сила тяжести, плата вычисляет наклон. Гироскоп и экран сидят на одной шине I²C — у каждого свой адрес.', 'The MPU-6050 measures acceleration and turn rate on three axes. From where gravity pulls, the board works out the tilt. The gyroscope and the screen share one I²C bus: each has its own address.'),
+    steps: [t('Гироскоп и OLED: VCC → 5V, GND → GND, SCL → A5, SDA → A4.', 'Gyroscope and OLED: VCC → 5V, GND → GND, SCL → A5, SDA → A4.'), t('Лента: 5V → 5V, DIN → D6, GND → GND.', 'Strip: 5V → 5V, DIN → D6, GND → GND.'), t('Запусти и двигай ползунок «Наклон X» — огоньки и пузырёк на экране поедут.', 'Run it and move the Tilt X slider: the lights and the bubble on the screen move.')],
+    parts: ['mpu', 'neo', 'oled'],
+    solution: [{ v: '5V', g: 'GND', c: 'A5', d: 'A4' }, { v: '5V', d: 'D6', g: 'GND' }, { g: 'GND', v: '5V', c: 'A5', d: 'A4' }],
+    done: (w) => w.levels.size >= 3,
+  },
+  {
+    id: 'remote',
+    name: t('12. Пульт и шаговый мотор', '12. Remote and stepper'),
+    goal: t('Поворачивай шаговый мотор кнопками ИК-пульта ◀ и ▶.', 'Turn the stepper with the IR remote’s ◀ and ▶ buttons.'),
+    idea: t('Шаговый мотор поворачивается точно на заданное число шагов — без датчиков. Поэтому такие моторы стоят в 3D-принтерах и станках. ИК-пульт шлёт код кнопки вспышками света, невидимыми глазу.', 'A stepper turns exactly the number of steps it is told, with no sensors. That is why 3D printers and machine tools use them. An IR remote sends the button code as flashes of light the eye cannot see.'),
+    steps: [t('Шаговый мотор: VCC → 5V, GND → GND, IN1–IN4 → D8, D9, D10, D11.', 'Stepper: VCC → 5V, GND → GND, IN1–IN4 → D8, D9, D10, D11.'), t('ИК-приёмник: OUT → D2, GND → GND, VCC → 5V.', 'IR receiver: OUT → D2, GND → GND, VCC → 5V.'), t('Запусти и жми ▶ и ◀ на пульте под верстаком.', 'Run it and press ▶ and ◀ on the remote under the bench.')],
+    parts: ['stepper', 'ir'],
+    solution: [{ v: '5V', g: 'GND', a: 'D8', b: 'D9', c: 'D10', d: 'D11' }, { o: 'D2', g: 'GND', v: '5V' }],
+    done: (w) => w.stepDirs.size >= 2,
+  },
+  {
     id: 'free',
     name: t('Свободная сборка', 'Free build'),
     goal: t('Собери что хочешь: добавляй детали из списка, соединяй проводами и пиши свою программу.', 'Build anything: add parts from the list, wire them and write your own program.'),
@@ -195,7 +225,7 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
       return {};
     }
   });
-  const inputs = useRef<Inputs>({ pressed: {}, knob: 600, light: 700, hand: 80, motion: false, temp: 24, hum: 45, joyX: 512, joyY: 512, joyPressed: false });
+  const inputs = useRef<Inputs>({ pressed: {}, knob: 600, light: 700, hand: 80, motion: false, temp: 24, hum: 45, joyX: 512, joyY: 512, joyPressed: false, irKey: '', tiltX: 0, tiltY: 0, gyroZ: 0 });
   const [inp, setInp] = useState(inputs.current);
   const setInput = (patch: Partial<Inputs>) => {
     inputs.current = { ...inputs.current, ...patch };
@@ -314,6 +344,15 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
       spin.current += sp * dt * 720;
       if (Math.abs(sp) > 0.2) w.motorSpun = true;
     }
+    const neo = valid('neo');
+    const px = neo && st.neo.get(pinOf(neo, 'd')!);
+    if (px) {
+      const lit = px.filter((c) => c[0] + c[1] + c[2] > 6).length;
+      const head = px.findIndex((c) => c[0] + c[1] + c[2] > 6);
+      if (head >= 0) w.neoHeads.add(head);
+      if (valid('mpu')) w.levels.add(lit);
+    }
+    st.steps.forEach((m) => m.left && w.stepDirs.add(Math.sign(m.left)));
     if (mission.done && mission.done(w) && !won[mission.id]) {
       const next = { ...won, [mission.id]: true };
       setWon(next);
@@ -643,6 +682,92 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
             </g>
           );
         }
+        case 'stepper': {
+          const deg = live ? s!.st.steps.get(pinOn(c, 'a'))?.deg ?? 0 : 0;
+          return (
+            <g>
+              <rect x={4} y={56} width={80} height={56} rx={4} fill="#1D8A4A" />
+              <rect x={14} y={66} width={34} height={22} rx={2} fill="#141518" />
+              {[0, 1, 2, 3].map((k) => (
+                <circle key={k} cx={58 + (k % 2) * 14} cy={70 + Math.floor(k / 2) * 14} r={4} fill={live && valid && s!.st.steps.get(pinOn(c, 'a'))?.left ? (Math.floor(deg / 4 + k) % 4 === 0 ? '#FF4646' : '#5a1f1f') : '#5a1f1f'} />
+              ))}
+              <circle cx={128} cy={58} r={38} fill="#C9CED6" stroke="#8E929C" strokeWidth={2} />
+              <circle cx={128} cy={58} r={26} fill="#3E7BFA" />
+              <g transform={`rotate(${deg} 128 48)`}>
+                <rect x={124} y={20} width={8} height={30} rx={3} fill="#F0F0EA" stroke="#999" />
+                <circle cx={128} cy={48} r={6} fill="#D9B45C" />
+              </g>
+              <text x={128} y={110} textAnchor="middle" fontSize={10} fill="#A9AEBB">
+                {Math.round((((deg % 360) + 360) % 360))}°
+              </text>
+            </g>
+          );
+        }
+        case 'oled': {
+          const ops = live && valid ? s!.st.oled : [];
+          const S = 0.98;
+          return (
+            <g>
+              <rect x={5} y={6} width={140} height={96} rx={6} fill="#1D3E8F" />
+              <rect x={12} y={14} width={126} height={70} rx={2} fill="#05070C" />
+              <g transform={`translate(12 17) scale(${S} ${S})`} stroke="#8FD8FF" fill="none" strokeWidth={1.2}>
+                {ops.map((o, i) =>
+                  o.k === 'text' ? (
+                    <text key={i} x={o.x} y={o.y + 8} fontSize={8.5} fontFamily="JetBrains Mono, monospace" fill="#8FD8FF" stroke="none">
+                      {o.s}
+                    </text>
+                  ) : o.k === 'line' ? (
+                    <line key={i} x1={o.x} y1={o.y} x2={o.x2} y2={o.y2} />
+                  ) : o.k === 'circle' ? (
+                    <circle key={i} cx={o.x} cy={o.y} r={Math.max(0, o.r)} />
+                  ) : (
+                    <rect key={i} x={o.x} y={o.y} width={Math.max(0, o.w)} height={Math.max(0, o.h)} fill="#8FD8FF" />
+                  ),
+                )}
+              </g>
+            </g>
+          );
+        }
+        case 'neo': {
+          const px = live && valid ? s!.st.neo.get(pinOn(c, 'd')) : undefined;
+          return (
+            <g>
+              <rect x={4} y={14} width={242} height={40} rx={6} fill="#141518" />
+              {Array.from({ length: 8 }, (_, i) => {
+                const [r, g, b] = px?.[i] ?? [0, 0, 0];
+                const on = r + g + b > 6;
+                const col = `rgb(${r},${g},${b})`;
+                return (
+                  <g key={i}>
+                    {on && <circle cx={22 + i * 29} cy={34} r={18} fill={col} opacity={0.4} />}
+                    <rect x={12 + i * 29} y={24} width={20} height={20} rx={3} fill="#F2F2EE" />
+                    <circle cx={22 + i * 29} cy={34} r={7} fill={on ? col : '#3A3A38'} />
+                  </g>
+                );
+              })}
+            </g>
+          );
+        }
+        case 'ir':
+          return (
+            <g>
+              <rect x={10} y={40} width={70} height={40} rx={4} fill="#2A2C33" />
+              <path d="M 30 40 L 30 22 A 15 15 0 0 1 60 22 L 60 40 Z" fill="#16171B" />
+              {live && valid && inp.irKey && [30, 40].map((r) => <path key={r} d={`M ${45 - r * 0.7} ${14 - r * 0.25} A ${r} ${r} 0 0 1 ${45 + r * 0.7} ${14 - r * 0.25}`} fill="none" stroke="rgba(229,72,77,0.7)" strokeWidth={2} />)}
+            </g>
+          );
+        case 'mpu':
+          return (
+            <g>
+              <g transform={`rotate(${inp.tiltX * 0.5} 55 45)`}>
+                <rect x={8} y={16} width={94} height={60} rx={5} fill="#2F7FE0" />
+                <rect x={40} y={34} width={26} height={26} rx={2} fill="#141518" />
+                <text x={53} y={72} textAnchor="middle" fontSize={8} fill="#fff">
+                  GY-521
+                </text>
+              </g>
+            </g>
+          );
         case 'lcd': {
           const rows = live ? s!.st.lcd : ['', ''];
           return (
@@ -895,6 +1020,26 @@ export const Workbench: React.FC<{ lang: Lang }> = ({ lang }) => {
                 <input type="range" min={0} max={50} value={inp.temp} onChange={(e) => setInput({ temp: Number(e.target.value) })} className="accent-[#E5484D]" />
                 <span className="font-mono text-ink w-10">{inp.temp}°</span>
               </label>
+            )}
+            {has('ir') && (
+              <div className="flex items-center gap-1 flex-wrap">
+                <span className="text-xs text-ink-3">{L('Пульт', 'Remote')}</span>
+                {[['up', '▲'], ['down', '▼'], ['left', '◀'], ['right', '▶'], ['ok', 'OK'], ['1', '1'], ['2', '2'], ['3', '3']].map(([k, label]) => (
+                  <Button key={k} size="sm" variant={inp.irKey === k ? 'primary' : 'outline'} className="text-xs min-w-9 px-2" onPress={() => setInput({ irKey: k })}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {has('mpu') && (
+              <>
+                <label className="flex items-center gap-2 text-xs text-ink-2">
+                  {L('Наклон X', 'Tilt X')} <input type="range" min={-60} max={60} value={inp.tiltX} onChange={(e) => setInput({ tiltX: Number(e.target.value) })} className="accent-[#3E7BFA]" /> <span className="font-mono w-9">{inp.tiltX}°</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-ink-2">
+                  {L('Наклон Y', 'Tilt Y')} <input type="range" min={-60} max={60} value={inp.tiltY} onChange={(e) => setInput({ tiltY: Number(e.target.value) })} className="accent-[#3E7BFA]" /> <span className="font-mono w-9">{inp.tiltY}°</span>
+                </label>
+              </>
             )}
             {has('pir') && (
               <Button size="sm" variant={inp.motion ? 'primary' : 'outline'} className="text-xs" onPress={() => setInput({ motion: !inputs.current.motion })}>

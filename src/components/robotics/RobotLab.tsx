@@ -6,10 +6,11 @@ import { progress } from '../../lib/progress';
 import { readLabIntent } from '../../lib/labTasks';
 import { submitLap } from '../../lib/cup';
 import { CupBoard } from './CupBoard';
+import { Fighter, reportBout, saveFighter, SPARRING, useFighters } from '../../lib/fighters';
 import { DebugBar } from './DebugBar';
 import { askMentor, explainError } from '../../lib/codeHelp';
 import { glow, STAGE } from '../../lib/stage';
-import { PySim, PyStatus, WORLDS } from './pysim';
+import { CustomMap, customWorld, EMPTY_MAP, PySim, PyStatus, WORLDS } from './pysim';
 import { bodyCorners, clampPower, FIELD, hitsWall, lightAt, makeRobot, nearestAround, onRobot, RANGE_MAX, rangeAt, Robot, ROBOT, ROOMS, Seg, stepRobot, TRACKS, Vec } from './robot';
 
 type Lang = 'ru' | 'en';
@@ -1232,6 +1233,9 @@ const PY_API: { sig: string; ru: string; en: string }[] = [
   { sig: 'encoder()', ru: 'сколько проехал, см', en: 'distance driven, cm' },
   { sig: 'gyro()', ru: 'на сколько повернулся, °', en: 'how far it has turned, °' },
   { sig: 'time()', ru: 'время с запуска, с', en: 'time since the start, s' },
+  { sig: 'sonar_left()', ru: 'дальномер слева, см', en: 'rangefinder on the left, cm' },
+  { sig: 'color()', ru: 'датчик цвета: "red", "green", "blue", "yellow", "white"', en: 'colour sensor: "red", "green", "blue", "yellow", "white"' },
+  { sig: 'plot(x, y)', ru: 'нарисовать значения на графике (до трёх линий)', en: 'draw values on the chart (up to three lines)' },
   { sig: 'print(x)', ru: 'вывести в консоль', en: 'print to the console' },
 ];
 
@@ -1251,7 +1255,42 @@ const saveCode = (id: string, src: string) => {
 };
 
 /** worlds of the Python lab that have a weekly cup (0015_robot_cup_more.sql) */
-const PY_CUP: Record<string, string> = { maze: 'pymaze', sumo: 'sumo' };
+const PY_CUP: Record<string, string> = { maze: 'pymaze', sumo: 'sumo', olymp: 'olymp' };
+
+/* ---------- a map drawn by the learner: kept in the browser and shared as a link ---------- */
+const MAP_KEY = 'robo-map';
+const b64u = (s: string) => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = (s: string) => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))));
+const packMap = (m: CustomMap) => b64u(JSON.stringify(m));
+function unpackMap(s: string): CustomMap | null {
+  try {
+    const m = JSON.parse(unb64u(s)) as CustomMap;
+    const num = (x: unknown) => typeof x === 'number' && Number.isFinite(x);
+    if (!Array.isArray(m.walls) || !Array.isArray(m.line) || !Array.isArray(m.start)) return null;
+    return {
+      walls: m.walls.filter((w) => Array.isArray(w) && w.length === 4 && w.every(num)).slice(0, 60),
+      line: m.line.filter((p) => Array.isArray(p) && p.length === 2 && p.every(num)).slice(0, 60),
+      start: m.start.length === 3 && m.start.every(num) ? m.start : EMPTY_MAP.start,
+      exit: Array.isArray(m.exit) && m.exit.length === 2 && m.exit.every(num) ? m.exit : null,
+    };
+  } catch {
+    return null;
+  }
+}
+function firstMap(): CustomMap {
+  try {
+    const shared = sessionStorage.getItem('robo-map-share');
+    if (shared) {
+      sessionStorage.removeItem('robo-map-share');
+      const m = unpackMap(shared);
+      if (m) return m;
+    }
+    return unpackMap(localStorage.getItem(MAP_KEY) ?? '') ?? EMPTY_MAP;
+  } catch {
+    return EMPTY_MAP;
+  }
+}
+type MapTool = 'wall' | 'line' | 'start' | 'exit';
 
 const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
@@ -1260,22 +1299,81 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     if (it?.tab === 'py' && it.item && WORLDS.some((m) => m.id === it.item)) return (readLabIntent('robotics'), it.item);
     return 'square';
   });
-  const world = useMemo(() => WORLDS.find((x) => x.id === wid)!, [wid]);
+  const [map, setMap] = useState<CustomMap>(firstMap);
+  const world = useMemo(() => (wid === 'custom' ? customWorld(map) : WORLDS.find((x) => x.id === wid)!), [wid, map]);
+  const [tool, setTool] = useState<MapTool>('wall');
+  const drawing = useRef<{ x: number; y: number; x2: number; y2: number } | null>(null);
+  const [mapMsg, setMapMsg] = useState('');
+  const changeMap = (m: CustomMap) => {
+    setMap(m);
+    try {
+      localStorage.setItem(MAP_KEY, packMap(m));
+    } catch {
+      /* private mode */
+    }
+    sim.current = new PySim(customWorld(m), null, lang);
+    uiAt.current = -1;
+  };
+  /** the field point under the pointer, in cm, on a 5 cm grid */
+  const fieldAt = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const s = Math.min(r.width / FIELD.w, r.height / FIELD.h);
+    const snap = (v: number, hi: number) => Math.max(2, Math.min(hi - 2, Math.round(v / s / 5) * 5));
+    return { x: snap(e.clientX - r.left, FIELD.w), y: snap(e.clientY - r.top, FIELD.h) };
+  };
+  const editing = () => wid === 'custom' && !(sim.current.status === 'run' || sim.current.status === 'done');
+  const onMapDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!editing()) return;
+    const p = fieldAt(e);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    drawing.current = { x: p.x, y: p.y, x2: p.x, y2: p.y };
+  };
+  const onMapMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!drawing.current) return;
+    const p = fieldAt(e);
+    drawing.current = { ...drawing.current, x2: p.x, y2: p.y };
+  };
+  const onMapUp = () => {
+    const d = drawing.current;
+    drawing.current = null;
+    if (!d) return;
+    const len = Math.hypot(d.x2 - d.x, d.y2 - d.y);
+    if (tool === 'wall' && len >= 5) changeMap({ ...map, walls: [...map.walls, [d.x, d.y, d.x2, d.y2] as [number, number, number, number]].slice(-60) });
+    else if (tool === 'line') changeMap({ ...map, line: [...map.line, [d.x, d.y] as [number, number]].slice(-60) });
+    else if (tool === 'start') changeMap({ ...map, start: [d.x, d.y, len >= 5 ? Math.round((Math.atan2(d.y2 - d.y, d.x2 - d.x) * 180) / Math.PI) : map.start[2]] });
+    else if (tool === 'exit') changeMap({ ...map, exit: [d.x, d.y] });
+  };
+  const undoMap = () => {
+    if (tool === 'line' && map.line.length) changeMap({ ...map, line: map.line.slice(0, -1) });
+    else if (map.walls.length) changeMap({ ...map, walls: map.walls.slice(0, -1) });
+  };
+  const shareMap = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#/app?lab=robotics&map=${packMap(map)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setMapMsg(L('Ссылка на карту скопирована — отправь её другу.', 'The map link is copied: send it to a friend.'));
+    } catch {
+      setMapMsg(url);
+    }
+  };
   const [src, setSrc] = useState(() => readCode(wid) ?? WORLDS.find((m) => m.id === wid)!.starter);
   const [fast, setFast] = useState(false);
   const sim = useRef(new PySim(world, null, lang));
-  const [ui, setUi] = useState({ status: 'stopped' as PyStatus, line: 0, out: [] as string[], err: null as PySim['err'], got: 0, t: 0, front: 0, enc: 0, lap: 0 });
+  const [ui, setUi] = useState({ status: 'stopped' as PyStatus, line: 0, out: [] as string[], err: null as PySim['err'], got: 0, t: 0, front: 0, enc: 0, lap: 0, score: 0 });
   const cv = useRef<HTMLCanvasElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const con = useRef<HTMLDivElement>(null);
+  const chart = useRef<HTMLCanvasElement>(null);
   const uiAt = useRef(0);
   const fastRef = useRef(fast);
   fastRef.current = fast;
 
   const pick = (id: string) => {
-    const w = WORLDS.find((x) => x.id === id)!;
+    const w = id === 'custom' ? customWorld(map) : WORLDS.find((x) => x.id === id)!;
     setWid(id);
     setSrc(readCode(id) ?? w.starter);
+    duelRef.current = null;
+    setDuel(null);
     sim.current = new PySim(w, null, lang);
     uiAt.current = -1;
   };
@@ -1283,8 +1381,15 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     setSrc(v);
     saveCode(wid, v);
   };
-  const start = (debug = false) => {
-    sim.current = new PySim(world, src, lang, debug);
+  // robot sumo against another learner's program
+  const [duel, setDuel] = useState<Fighter | null>(null);
+  const duelRef = useRef<Fighter | null>(null);
+  const fighters = useFighters();
+  const [fmsg, setFmsg] = useState('');
+  const start = (debug = false, rival: Fighter | null = duelRef.current) => {
+    duelRef.current = world.sumo ? rival : null;
+    setDuel(duelRef.current);
+    sim.current = new PySim(world, src, lang, debug, duelRef.current?.code);
     uiAt.current = -1;
   };
   const halt = () => sim.current.stop();
@@ -1316,6 +1421,22 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
         for (let x = 30; x < FIELD.w; x += 30) ctx.fillText(String(x), x * v.s + 3, 11);
       }
       drawWalls(ctx, v, w.walls.slice(4));
+      if (w.colors) {
+        const tone: Record<string, string> = { red: '#E5484D', green: '#30A46C', blue: '#3E63DD', yellow: '#F5D90A' };
+        s.tiles.forEach((q) => {
+          ctx.fillStyle = tone[q.c];
+          ctx.beginPath();
+          ctx.roundRect((q.x - 15) * v.s, 60 * v.s, 30 * v.s, 30 * v.s, 3 * v.s);
+          ctx.fill();
+        });
+        ctx.strokeStyle = 'rgba(160,176,230,0.25)';
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(10 * v.s, 75 * v.s);
+        ctx.lineTo(240 * v.s, 75 * v.s);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       if (w.sumo) {
         // the ring: a black disc with a white edge band
         const g = w.sumo;
@@ -1391,10 +1512,45 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
       if (s.foe) drawRobot(ctx, v, s.foe, [], ['#F5A524', '#B5650B']);
       drawRobot(ctx, v, s.r, w.track ? s.sensors().map((p) => ({ p, dark: s.light(p) < 50 })) : []);
     }
+    // the map editor: the wall or the start arrow being drawn, and the line's points
+    if (st && s.w.id === 'custom') {
+      const { ctx, v } = st;
+      const d = drawing.current;
+      if (d && tool === 'wall') {
+        ctx.strokeStyle = 'rgba(245,165,36,0.9)';
+        ctx.lineWidth = 3 * v.s;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(d.x * v.s, d.y * v.s);
+        ctx.lineTo(d.x2 * v.s, d.y2 * v.s);
+        ctx.stroke();
+      }
+      if (!s.w.track && map.line.length) {
+        ctx.fillStyle = 'rgba(245,245,240,0.8)';
+        map.line.forEach(([x, y]) => {
+          ctx.beginPath();
+          ctx.arc(x * v.s, y * v.s, 2.2 * v.s, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+    }
+    // the chart: what the program plots, or else the sensors this world uses
+    const h = s.hist;
+    if (chart.current) {
+      if (s.plots.length) {
+        const all = s.plots.flat();
+        const lo = Math.min(...all);
+        const hi = Math.max(...all);
+        const pad = (hi - lo) * 0.1 || 1;
+        drawChart(chart.current, s.plots.map((d, i) => ({ color: ['#2BC4AE', '#F5A524', '#8B7CFF'][i], data: d })), lo - pad, hi + pad, `plot(): ${fmt(lo)} … ${fmt(hi)}`);
+      } else if (h.ll.length) drawChart(chart.current, [{ color: '#2BC4AE', data: h.ll }, { color: '#F5A524', data: h.lr }], 0, 100, L('датчики света: левый — бирюзовый, правый — жёлтый', 'light sensors: left teal, right amber'), 50);
+      else if (h.front.length) drawChart(chart.current, [{ color: '#2BC4AE', data: h.front }], 0, 150, L('дальномер впереди, см', 'rangefinder ahead, cm'), s.w.stopAt);
+      else drawChart(chart.current, [{ color: '#2BC4AE', data: h.vl }, { color: '#F5A524', data: h.vr }], -42, 42, L('скорость колёс, см/с: левое и правое', 'wheel speeds, cm/s: left and right'), 0);
+    }
     const now = performance.now();
     if (now - uiAt.current > 100 || uiAt.current < 0) {
       uiAt.current = now;
-      setUi({ status: s.status, line: s.line, out: s.out.slice(-60), err: s.err, got: s.got, t: s.t, front: s.w.walls.length || s.foe ? s.range('front') : 0, enc: (s.r.el + s.r.er) / 2, lap: s.lapShare() });
+      setUi({ status: s.status, line: s.line, out: s.out.slice(-60), err: s.err, got: s.got, t: s.t, front: s.w.walls.length || s.foe ? s.range('front') : 0, enc: (s.r.el + s.r.er) / 2, lap: s.lapShare(), score: s.score() });
     }
   });
 
@@ -1402,6 +1558,12 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     if (con.current) con.current.scrollTop = con.current.scrollHeight;
   }, [ui.out.length, ui.err]);
   useEffect(() => {
+    const d = duelRef.current;
+    if (d && (ui.status === 'win' || ui.status === 'lost')) {
+      if (!d.id.startsWith('bot-')) void reportBout(d.id, ui.status === 'win');
+      if (ui.status === 'win') progress.recordLab('robot-py-duel');
+      return;
+    }
     if (ui.status !== 'win') return;
     progress.recordLab(`robot-py-${wid}`);
     // the maze and the sumo ring have their own weekly cups: the fastest win counts
@@ -1445,7 +1607,13 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const errLine = ui.err?.line ?? 0;
   const msg: Partial<Record<PyStatus, string>> = {
     win:
-      world.sumo
+      world.olymp
+        ? L(`Груз доставлен! Баллы: ${ui.score} из 100 · ${fmt(ui.t)} с`, `Cargo delivered! Points: ${ui.score} of 100 · ${fmt(ui.t)} s`)
+        : duel
+        ? L(`Ты победил программу «${duel.nick}» за ${fmt(ui.t)} с!`, `You beat ${duel.nick}’s program in ${fmt(ui.t)} s!`)
+        : world.colors
+        ? L(`Красный найден за ${fmt(ui.t)} с!`, `Red found in ${fmt(ui.t)} s!`)
+        : world.sumo
         ? L(`Соперник вытолкнут за ${fmt(ui.t)} с!`, `The rival is pushed out in ${fmt(ui.t)} s!`)
         : world.stopAt !== undefined
         ? L(`Готово! Робот стоит в ${fmt(ui.front)} см от стены`, `Done! The robot stands ${fmt(ui.front)} cm from the wall`)
@@ -1454,9 +1622,9 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           : world.exit
             ? L(`Выход найден за ${fmt(ui.t)} с!`, `Exit found in ${fmt(ui.t)} s!`)
             : L('Задание выполнено!', 'Mission complete!'),
-    crash: L('Удар о стену! Поправь программу', 'Hit a wall! Fix the program'),
-    lost: world.sumo ? L('Тебя вытолкнули с ринга — попробуй ещё раз', 'You were pushed out of the ring: try again') : world.track ? L('Робот потерял линию', 'The robot lost the line') : L('Робот уехал с поля', 'The robot left the field'),
-    timeout: world.sumo ? L('Ничья: за минуту никто не вылетел', 'A draw: nobody left the ring in a minute') : L('Время вышло (3 минуты)', 'Time is up (3 minutes)'),
+    crash: world.olymp ? L(`Удар о стену — попытка окончена. Баллы: ${ui.score}`, `Hit a wall: the attempt is over. Points: ${ui.score}`) : L('Удар о стену! Поправь программу', 'Hit a wall! Fix the program'),
+    lost: duel ? L(`Программа «${duel.nick}» вытолкнула тебя — улучши стратегию`, `${duel.nick}’s program pushed you out: improve your strategy`) : world.sumo ? L('Тебя вытолкнули с ринга — попробуй ещё раз', 'You were pushed out of the ring: try again') : world.track ? L('Робот потерял линию', 'The robot lost the line') : L('Робот уехал с поля', 'The robot left the field'),
+    timeout: world.olymp ? L(`Время вышло (90 с). Баллы: ${ui.score}`, `Time is up (90 s). Points: ${ui.score}`) : world.sumo ? L('Ничья: за минуту никто не вылетел', 'A draw: nobody left the ring in a minute') : L('Время вышло (3 минуты)', 'Time is up (3 minutes)'),
     error: L('Ошибка в программе', 'An error in the program'),
   };
   const ended = ui.status === 'stopped' && ui.t > 0 && !ui.err;
@@ -1465,6 +1633,10 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     (ended
       ? world.stars
         ? L(`Программа кончилась, звёзд: ${ui.got} из ${world.stars.length}`, `The program ended, stars: ${ui.got} of ${world.stars.length}`)
+        : world.olymp
+          ? L(`Робот не вернулся на базу. Баллы: ${ui.score} из 100`, `The robot did not return to base. Points: ${ui.score} of 100`)
+        : world.colors
+          ? L('Робот остановился не на красном — попробуй ещё раз', 'The robot stopped off the red square: try again')
         : world.stopAt !== undefined
           ? L(`Остановился в ${fmt(ui.front)} см от стены — нужно 20 ± 2`, `Stopped ${fmt(ui.front)} cm from the wall: 20 ± 2 is needed`)
           : L('Программа закончилась', 'The program has ended')
@@ -1474,7 +1646,14 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     <div className="grid lg:grid-cols-[1fr_440px] gap-5 items-start">
       <div className="flex flex-col gap-3 min-w-0">
         <div className="relative rounded-xl overflow-hidden border border-line">
-          <canvas ref={cv} className="block w-full aspect-[8/5]" />
+          <canvas
+            ref={cv}
+            className="block w-full aspect-[8/5]"
+            style={wid === 'custom' && editing() ? { cursor: 'crosshair', touchAction: 'none' } : undefined}
+            onPointerDown={wid === 'custom' ? onMapDown : undefined}
+            onPointerMove={wid === 'custom' ? onMapMove : undefined}
+            onPointerUp={wid === 'custom' ? onMapUp : undefined}
+          />
           {banner && (
             <div className={`absolute top-3 left-1/2 -translate-x-1/2 px-4 py-2 rounded-full bg-surface/95 border shadow-md text-sm font-medium text-ink text-center max-w-[90%] ${ui.status === 'win' ? 'border-[#12A594]' : 'border-line'}`}>
               {ui.status === 'win' && <Star className="inline w-4 h-4 text-[#F5A524] -mt-0.5 mr-1" />}
@@ -1482,6 +1661,44 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
             </div>
           )}
         </div>
+        {wid === 'custom' && (
+          <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-medium text-ink-2 mr-1">{L('Редактор карты', 'Map editor')}</span>
+              {(
+                [
+                  ['wall', L('▬ Стена', '▬ Wall')],
+                  ['line', L('〰 Линия', '〰 Line')],
+                  ['start', L('🤖 Старт', '🤖 Start')],
+                  ['exit', L('🏁 Финиш', '🏁 Finish')],
+                ] as [MapTool, string][]
+              ).map(([k, label]) => (
+                <Button key={k} size="sm" variant={tool === k ? 'primary' : 'outline'} className="text-xs" onPress={() => setTool(k)}>
+                  {label}
+                </Button>
+              ))}
+              <Button size="sm" variant="ghost" className="text-xs" onPress={undoMap}>
+                ↶ {L('Отменить', 'Undo')}
+              </Button>
+              <Button size="sm" variant="ghost" className="text-xs" onPress={() => changeMap(EMPTY_MAP)}>
+                {L('Очистить', 'Clear')}
+              </Button>
+              <Button size="sm" variant="outline" className="text-xs ml-auto" onPress={shareMap}>
+                🔗 {L('Поделиться картой', 'Share the map')}
+              </Button>
+            </div>
+            <p className="text-xs text-ink-3 leading-relaxed">
+              {tool === 'wall'
+                ? L('Тяни по полю — получится стена. Добавь финиш, и карта станет лабиринтом.', 'Drag across the field to draw a wall. Add a finish and the map becomes a maze.')
+                : tool === 'line'
+                  ? L('Нажимай точки по очереди: через них пройдёт замкнутая чёрная линия (нужно 3 точки и больше). Пока есть линия, стены не действуют.', 'Tap points in turn: a closed black line runs through them (3 points or more). While there is a line, the walls are off.')
+                  : tool === 'start'
+                    ? L('Нажми, где встанет робот, и потяни — в ту сторону он будет смотреть.', 'Tap where the robot stands and drag the way it should face.')
+                    : L('Нажми, где будет финиш лабиринта.', 'Tap where the maze finish is.')}
+            </p>
+            {mapMsg && <p className="text-xs text-ink-2 break-all">{mapMsg}</p>}
+          </div>
+        )}
         <div className="grid grid-cols-3 gap-2">
           {world.stars ? (
             <Stat k={L('Звёзды', 'Stars')} v={`${ui.got} / ${world.stars.length}`} tone="#F5A524" />
@@ -1493,6 +1710,7 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           <Stat k={L('Энкодеры', 'Encoders')} v={`${Math.round(ui.enc)} ${L('см', 'cm')}`} />
           <Stat k={L('Время', 'Time')} v={`${fmt(ui.t)} ${L('с', 's')}`} />
         </div>
+        <canvas ref={chart} className="block w-full h-[110px] rounded-xl border border-line" aria-label={L('График датчиков', 'Sensor chart')} />
         <div className="rounded-xl border border-line bg-surface p-3">
           <div className="text-xs font-medium text-ink-2 mb-2">{L('Команды робота', 'Robot commands')}</div>
           <div className="grid sm:grid-cols-2 gap-x-4 gap-y-1">
@@ -1601,9 +1819,62 @@ const PyLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           )}
           {ui.err && explainError(ui.err.msg, lang) && <div className="mt-1 font-sans text-[12.5px] leading-relaxed text-[#D5D7DD]">💡 {explainError(ui.err.msg, lang)}</div>}
         </div>
-        {PY_CUP[wid] && (
+        {world.sumo && (
           <div className="flex flex-col gap-2 border-t border-line pt-3">
-            <span className="text-xs font-medium text-ink-2">🏆 {wid === 'sumo' ? L('Кубок робо-сумо этой недели', 'This week’s sumo cup') : L('Кубок лабиринта этой недели', 'This week’s maze cup')}</span>
+            <span className="text-xs font-medium text-ink-2">🥊 {L('Арена: сразись с программами других учеников', 'Arena: fight other learners’ programs')}</span>
+            {duel && (
+              <div className="flex items-center gap-2 rounded-lg bg-[#F5A524]/10 border border-[#F5A524]/40 px-2.5 py-1.5 text-[13px] text-ink">
+                <span className="flex-1">
+                  {L('Соперник', 'Rival')}: <b>{duel.nick}</b>
+                </span>
+                <Button size="sm" variant="ghost" className="text-xs" onPress={() => ((duelRef.current = null), setDuel(null), reset())}>
+                  {L('Вернуть бота', 'Back to the bot')}
+                </Button>
+              </div>
+            )}
+            <div className="flex flex-col gap-1 max-h-[220px] overflow-y-auto">
+              {[...SPARRING, ...(Array.isArray(fighters) ? fighters : [])].map((f) => (
+                <div key={f.id} className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] ${f.me ? 'bg-[#12A594]/10' : 'bg-muted/40'}`}>
+                  <span className="flex-1 min-w-0 truncate text-ink">{f.me ? L(`${f.nick} (ты)`, `${f.nick} (you)`) : f.nick}</span>
+                  {!f.id.startsWith('bot-') && (
+                    <span className="font-mono text-xs text-ink-3">
+                      {f.wins}–{f.losses}
+                    </span>
+                  )}
+                  {!f.me && (
+                    <Button size="sm" variant={duel?.id === f.id ? 'primary' : 'outline'} className="text-xs" onPress={() => start(false, f)}>
+                      {L('В бой', 'Fight')}
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-xs"
+              onPress={async () => {
+                const r = await saveFighter(src);
+                setFmsg(
+                  r === 'ok'
+                    ? L('Готово: твоя программа теперь боец на арене. Её могут вызвать другие ученики.', 'Done: your program is now a fighter in the arena. Other learners can challenge it.')
+                    : r === 'guest'
+                      ? L('Войди в аккаунт, чтобы выставить бойца на арену.', 'Log in to put a fighter in the arena.')
+                      : r === 'missing'
+                        ? L('Арена ещё не настроена в базе (нужна миграция 0016).', 'The arena is not set up in the database yet (migration 0016).')
+                        : L('Не получилось сохранить — попробуй ещё раз.', 'Could not save: try again.'),
+                );
+              }}
+            >
+              🛡 {L('Выставить мою программу на арену', 'Put my program in the arena')}
+            </Button>
+            {fmsg && <p className="text-xs text-ink-2">{fmsg}</p>}
+            <p className="text-[11.5px] text-ink-3">{L('Бой честный: оба робота стоят друг напротив друга, и программа соперника работает с теми же датчиками. Победа над учеником засчитывается раз в день.', 'A fair bout: the robots face each other and the rival’s program uses the same sensors. A win over a learner counts once a day.')}</p>
+          </div>
+        )}
+        {PY_CUP[wid] && !duel && (
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
+            <span className="text-xs font-medium text-ink-2">🏆 {wid === 'sumo' ? L('Кубок робо-сумо этой недели', 'This week’s sumo cup') : wid === 'olymp' ? L('Олимпиада недели: лучшее время доставки', 'This week’s olympiad: the best delivery time') : L('Кубок лабиринта этой недели', 'This week’s maze cup')}</span>
             <CupBoard lang={lang} track={PY_CUP[wid]} compact />
           </div>
         )}

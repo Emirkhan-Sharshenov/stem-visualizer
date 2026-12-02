@@ -6,6 +6,7 @@ import { Stage3D } from '../lab/Stage3D';
 import type { PartInfo, ThreeStage } from '../../lib/three/ThreeStage';
 import { RangeSlider } from '../ui/RangeSlider';
 import { progress } from '../../lib/progress';
+import { compile, fmtVal, PyError, run, Val, Yield } from './py';
 
 type Lang = 'ru' | 'en';
 type T2 = { ru: string; en: string };
@@ -142,21 +143,79 @@ function buildArm() {
 const BOX_AT = new THREE.Vector3(-4, 0, 17);
 const BOX_IN = 3.6; // inner half-size of the tray
 
-/** a random spot for the cube within reach */
-function randomCube() {
-  for (let i = 0; i < 200; i++) {
+/** a random spot for a cube within reach, away from the others */
+function randomCube(others: THREE.Vector3[] = []) {
+  for (let i = 0; i < 300; i++) {
     const r = 11 + Math.random() * 10;
     const b = -70 + Math.random() * 140;
-    if (ik(b, r, CUBE / 2)) return new THREE.Vector3(r * Math.cos(b * D2R), CUBE / 2, -r * Math.sin(b * D2R));
+    const p = new THREE.Vector3(r * Math.cos(b * D2R), CUBE / 2, -r * Math.sin(b * D2R));
+    if (ik(b, r, CUBE / 2) && others.every((o) => Math.hypot(o.x - p.x, o.z - p.z) > 6)) return p;
   }
-  return new THREE.Vector3(16, CUBE / 2, 0);
+  return new THREE.Vector3(16, CUBE / 2, others.length * 6 - 6);
 }
+type Cube = { p: THREE.Vector3; vy: number; held: boolean; c: 'red' | 'green' | 'blue'; tray: boolean };
+const CUBE_COL = { red: 0xe5484d, green: 0x30a46c, blue: 0x3e63dd };
+const makeCubes = (n: number): Cube[] => {
+  const out: Cube[] = [];
+  (['red', 'green', 'blue'] as const).slice(0, n).forEach((c) => out.push({ p: randomCube(out.map((q) => q.p)), vy: 0, held: false, c, tray: false }));
+  return out;
+};
+
+/* ---------- the arm programmed in Python ---------- */
+const ARM_STARTER = `# Перенеси красный кубик в лоток
+x = cube_x("red")
+z = cube_z("red")
+move_to(x, z, 8)        # над кубиком
+move_to(x, z, 1.5)      # опуститься
+grip()
+move_to(x, z, 10)       # поднять
+move_to(tray_x(), tray_z(), 10)
+release()
+home()
+`;
+const ARM_EXAMPLE = `# Три кубика в лоток по порядку: красный, зелёный, синий
+def carry(color, level):
+    x = cube_x(color)
+    z = cube_z(color)
+    move_to(x, z, 8)
+    move_to(x, z, 1.5)
+    grip()
+    move_to(x, z, 12)
+    move_to(tray_x(), tray_z(), 12)
+    move_to(tray_x(), tray_z(), 1.8 + level * 3)
+    release()
+    move_to(tray_x(), tray_z(), 12)
+
+level = 0
+for c in ["red", "green", "blue"]:
+    carry(c, level)
+    level += 1
+home()
+print("Готово!")
+`;
+const ARM_API: [string, string, string][] = [
+  ['move_to(x, z, h)', 'захват в точку стола x, z на высоту h, см (обратная задача)', 'the gripper to table point x, z at height h, cm (inverse kinematics)'],
+  ['grip() / release()', 'сжать и разжать захват', 'close and open the gripper'],
+  ['cube_x("red"), cube_z("red")', 'где лежит кубик: "red", "green", "blue"', 'where a cube is: "red", "green", "blue"'],
+  ['tray_x(), tray_z()', 'центр лотка', 'the centre of the tray'],
+  ['base(90), shoulder(60), elbow(-90), wrist(-60)', 'повернуть один сустав, градусы', 'turn one joint, degrees'],
+  ['home(), wait(1), print(x)', 'исходная поза, пауза в секундах, вывод', 'the home pose, a pause in seconds, output'],
+];
 
 const HOME: Pose = { base: 0, sh: 70, el: -100, wr: -60, grip: false };
 
 export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
-  const [mode, setMode] = useState<'fk' | 'ik'>('fk');
+  const [mode, setMode] = useState<'fk' | 'ik' | 'py'>('fk');
+  const [code, setCode] = useState(() => {
+    try {
+      return localStorage.getItem('arm-py') ?? ARM_STARTER;
+    } catch {
+      return ARM_STARTER;
+    }
+  });
+  const [py, setPy] = useState({ run: false, line: 0, out: [] as string[], err: null as { msg: string; line: number } | null, order: [] as string[] });
+  const pyRun = useRef<{ gen: Generator<Yield, void, void> | null; target: Pose; waitUntil: number; t: number; settle: number; out: string[]; err: { msg: string; line: number } | null; line: number; busy: number }>({ gen: null, target: HOME, waitUntil: 0, t: 0, settle: 0, out: [], err: null, line: 0, busy: 0 });
   const [target, setTarget] = useState<Pose>(HOME);
   const [goal, setGoal] = useState({ base: 0, r: 16, y: 6 });
   const [poses, setPoses] = useState<Pose[]>([]);
@@ -164,10 +223,10 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
   const [selected, setSelected] = useState<PartInfo | null>(null);
   const [ui, setUi] = useState({ pose: HOME, held: false, done: false, table: false, reach: true });
   const stageRef = useRef<ThreeStage | null>(null);
-  const sim = useRef({ pose: { ...HOME }, open: 1, cube: new THREE.Vector3(16, CUBE / 2, 0), vy: 0, held: false, done: false, table: false, play: -1, hold: 0, uiAt: 0 });
-  const live = useRef({ target, poses, playing });
-  live.current = { target, poses, playing };
-  const scene = useRef<{ arm: ReturnType<typeof buildArm>; cube: THREE.Mesh; ghost: THREE.Mesh } | null>(null);
+  const sim = useRef({ pose: { ...HOME }, open: 1, cubes: makeCubes(1), order: [] as string[], done: false, table: false, play: -1, hold: 0, uiAt: 0 });
+  const live = useRef({ target, poses, playing, mode });
+  live.current = { target, poses, playing, mode };
+  const scene = useRef<{ arm: ReturnType<typeof buildArm>; cubes: THREE.Mesh[]; ghost: THREE.Mesh } | null>(null);
 
   useEffect(() => progress.recordLab('robot-arm'), []);
 
@@ -180,8 +239,6 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
 
   const onReady = (stage: ThreeStage) => {
     stageRef.current = stage;
-    const s = sim.current;
-    s.cube.copy(randomCube());
     const table = new THREE.Mesh(new THREE.CircleGeometry(34, 64), std(0x1a1d26, 0.9, 0));
     table.rotation.x = -Math.PI / 2;
     stage.scene.add(table);
@@ -220,13 +277,16 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
     stage.scene.add(tray);
     const arm = buildArm();
     stage.scene.add(arm.root);
-    const cube = new THREE.Mesh(new THREE.BoxGeometry(CUBE, CUBE, CUBE), std(0xe5484d, 0.4, 0));
-    cube.userData.info = { title: t('Кубик 3 см', 'A 3 cm cube'), text: t('Перенеси его в зелёный лоток: подведи захват сверху, закрой, подними и отпусти над лотком.', 'Move it into the green tray: bring the gripper down from above, close it, lift and let go over the tray.') };
-    stage.scene.add(cube);
+    const cubes = (['red', 'green', 'blue'] as const).map((c) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(CUBE, CUBE, CUBE), std(CUBE_COL[c], 0.4, 0));
+      m.userData.info = { title: t('Кубик 3 см', 'A 3 cm cube'), text: t('Перенеси его в зелёный лоток: подведи захват сверху, закрой, подними и отпусти над лотком.', 'Move it into the green tray: bring the gripper down from above, close it, lift and let go over the tray.') };
+      stage.scene.add(m);
+      return m;
+    });
     const ghost = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf5a524, transparent: true, opacity: 0.7 }));
     stage.scene.add(ghost);
-    scene.current = { arm, cube, ghost };
-    stage.setPickable([...arm.pickables, cube]);
+    scene.current = { arm, cubes, ghost };
+    stage.setPickable([...arm.pickables, ...cubes]);
 
     return stage.onUpdate((dt) => {
       const st = sim.current;
@@ -234,7 +294,14 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
       const lv = live.current;
       // playback walks through the recorded poses
       let tgt = lv.target;
-      if (lv.playing && lv.poses.length) {
+      const pr = pyRun.current;
+      if (lv.mode === 'py') {
+        tgt = pr.target;
+        if (pr.gen) {
+          pr.t += dt;
+          pyAdvance(st.pose, st.open);
+        }
+      } else if (lv.playing && lv.poses.length) {
         if (st.play < 0) st.play = 0;
         tgt = lv.poses[Math.min(st.play, lv.poses.length - 1)];
       }
@@ -268,58 +335,201 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
       // the point between the fingers, where a held cube sits
       const fp = fk(st.pose);
       const mid = fp.wrist3.clone().lerp(fp.tip3, (ARM.L3 - 1.3) / ARM.L3);
-      // grabbing: the fingers close around the cube
-      if (!st.held && st.open < wasOpen && st.open < 0.25) {
-        const d = mid.clone().sub(st.cube);
-        if (Math.hypot(d.x, d.z) < 1.3 && Math.abs(d.y) < 1.6) {
-          st.held = true;
-          st.done = false;
+      // grabbing: the fingers close around the nearest cube
+      const holding = st.cubes.find((q) => q.held);
+      if (!holding && st.open < wasOpen && st.open < 0.25) {
+        const q = st.cubes.find((c) => {
+          const d = mid.clone().sub(c.p);
+          return Math.hypot(d.x, d.z) < 1.3 && Math.abs(d.y) < 1.6;
+        });
+        if (q) {
+          q.held = true;
+          if (q.tray) {
+            q.tray = false;
+            st.order = st.order.filter((c) => c !== q.c);
+          }
         }
       }
-      if (st.held && st.open > 0.3) {
-        st.held = false;
-        st.vy = 0;
-      }
-      if (st.held) {
-        st.cube.copy(mid);
-        st.vy = 0;
-      } else {
-        // fall to the table or into the tray
-        const inTray = Math.abs(st.cube.x - BOX_AT.x) < BOX_IN && Math.abs(st.cube.z - BOX_AT.z) < BOX_IN;
-        const floorY = (inTray ? 0.3 : 0) + CUBE / 2;
-        if (st.cube.y > floorY) {
-          st.vy -= 981 * dt;
-          st.cube.y = Math.max(floorY, st.cube.y + st.vy * dt);
+      st.cubes.forEach((q, i) => {
+        if (q.held && st.open > 0.3) {
+          q.held = false;
+          q.vy = 0;
         }
-        if (st.cube.y <= floorY + 1e-3) {
-          st.vy = 0;
-          if (inTray && !st.done) st.done = true;
+        if (q.held) {
+          q.p.copy(mid);
+          q.vy = 0;
+        } else {
+          // fall to the table, into the tray or onto another cube
+          const inTray = Math.abs(q.p.x - BOX_AT.x) < BOX_IN && Math.abs(q.p.z - BOX_AT.z) < BOX_IN;
+          let floorY = (inTray ? 0.3 : 0) + CUBE / 2;
+          st.cubes.forEach((o, k) => {
+            if (k !== i && !o.held && o.p.y < q.p.y && Math.abs(o.p.x - q.p.x) < CUBE * 0.9 && Math.abs(o.p.z - q.p.z) < CUBE * 0.9) floorY = Math.max(floorY, o.p.y + CUBE);
+          });
+          if (q.p.y > floorY) {
+            q.vy -= 981 * dt;
+            q.p.y = Math.max(floorY, q.p.y + q.vy * dt);
+          }
+          if (q.p.y <= floorY + 1e-3) {
+            q.vy = 0;
+            if (inTray && !q.tray) {
+              q.tray = true;
+              st.order = [...st.order, q.c];
+            }
+          }
         }
-      }
+        const m = sc.cubes[i];
+        m.position.copy(q.p);
+        if (q.held) m.rotation.y = st.pose.base * D2R;
+      });
+      sc.cubes.forEach((m, i) => (m.visible = i < st.cubes.length));
+      st.done = st.cubes.length === 1 ? st.cubes[0].tray : st.order.join(',') === 'red,green,blue';
       sc.arm.pose(st.pose, st.open);
-      sc.cube.position.copy(st.cube);
-      sc.cube.rotation.y = st.held ? st.pose.base * D2R : sc.cube.rotation.y;
-      const g = fk({ ...lv.target });
+      const g = fk({ ...tgt });
       sc.ghost.position.copy(g.tip3);
       sc.ghost.visible = !lv.playing;
       st.uiAt += dt;
       if (st.uiAt > 0.08) {
         st.uiAt = 0;
-        setUi({ pose: { ...st.pose, grip: tgt.grip }, held: st.held, done: st.done, table: st.table, reach: true });
+        setUi({ pose: { ...st.pose, grip: tgt.grip }, held: st.cubes.some((q) => q.held), done: st.done, table: st.table, reach: true });
+        if (lv.mode === 'py') setPy({ run: !!pr.gen, line: pr.line, out: pr.out.slice(-40), err: pr.err, order: st.order });
       }
     });
   };
 
   useEffect(() => {
-    if (ui.done) progress.recordLab('robot-arm-cube');
-  }, [ui.done]);
+    if (ui.done) progress.recordLab(mode === 'py' ? 'robot-arm-py' : 'robot-arm-cube');
+  }, [ui.done, mode]);
 
-  const newCube = () => {
+  const newCube = (n = mode === 'py' ? 3 : 1) => {
     const s = sim.current;
-    s.cube.copy(randomCube());
-    s.held = false;
+    s.cubes = makeCubes(n);
+    s.order = [];
     s.done = false;
-    s.vy = 0;
+  };
+
+  /* the Python program: commands that take time set a target pose and wait until the servos get there */
+  const L2 = (ru: string, en: string) => (lang === 'ru' ? ru : en);
+  function pyHost() {
+    const pr = pyRun.current;
+    const where = (a: Val[], line: number) => {
+      const c = String(a[0] ?? 'red');
+      const q = sim.current.cubes.find((x) => x.c === c);
+      if (!q) throw new PyError(L2(`Нет кубика «${c}»: есть "red", "green", "blue"`, `No “${c}” cube: there are "red", "green", "blue"`), line);
+      return q.p;
+    };
+    return {
+      acts: new Set(['move_to', 'grip', 'release', 'wait', 'home', 'base', 'shoulder', 'elbow', 'wrist']),
+      fns: {
+        cube_x: (a: Val[], line: number) => Math.round(where(a, line).x * 10) / 10,
+        cube_z: (a: Val[], line: number) => Math.round(where(a, line).z * 10) / 10,
+        tray_x: () => BOX_AT.x,
+        tray_z: () => BOX_AT.z,
+        print: (a: Val[]) => {
+          pr.out.push(a.map(fmtVal).join(' '));
+          return null;
+        },
+      },
+    };
+  }
+  function pyAct(y: Extract<Yield, { t: 'act' }>) {
+    const pr = pyRun.current;
+    const [a = 0, b = 0, c = 0] = y.args;
+    const T = pr.target;
+    const lim = (k: keyof typeof LIM, v: number) => Math.max(LIM[k][0], Math.min(LIM[k][1], v));
+    switch (y.name) {
+      case 'move_to': {
+        const bearing = Math.atan2(-b, a) / D2R;
+        const sol = ik(bearing, Math.hypot(a, b), c);
+        if (!sol) throw new PyError(L2(`Рука не дотянется до точки (${fmtVal(a)}, ${fmtVal(b)}) на высоте ${fmtVal(c)} см`, `The arm cannot reach (${fmtVal(a)}, ${fmtVal(b)}) at a height of ${fmtVal(c)} cm`), y.line);
+        pr.target = { ...T, ...sol };
+        break;
+      }
+      case 'grip':
+        pr.target = { ...T, grip: true };
+        break;
+      case 'release':
+        pr.target = { ...T, grip: false };
+        break;
+      case 'home':
+        pr.target = { ...HOME, grip: T.grip };
+        break;
+      case 'wait':
+        pr.waitUntil = pr.t + Math.max(0, a);
+        break;
+      case 'base':
+        pr.target = { ...T, base: lim('base', a) };
+        break;
+      case 'shoulder':
+        pr.target = { ...T, sh: lim('sh', a) };
+        break;
+      case 'elbow':
+        pr.target = { ...T, el: lim('el', a) };
+        break;
+      case 'wrist':
+        pr.target = { ...T, wr: lim('wr', a) };
+        break;
+    }
+    pr.settle = 0;
+  }
+  /** runs the program on until the next command that takes time, once the last one has finished */
+  function pyAdvance(pose: Pose, open: number) {
+    const pr = pyRun.current;
+    const T = pr.target;
+    const err = Math.max(...(['base', 'sh', 'el', 'wr'] as const).map((k) => Math.abs(T[k] - pose[k])));
+    const busy = err > 0.5 || Math.abs(open - (T.grip ? 0 : 1)) > 0.02 || pr.t < pr.waitUntil;
+    if (busy) {
+      pr.busy += 1 / 60;
+      if (pr.busy > 6 && pr.t >= pr.waitUntil) {
+        pr.err = { msg: L2('Рука не может дойти до этой позы — она упирается в стол. Подними точку повыше.', 'The arm cannot reach this pose: it presses into the table. Lift the point higher.'), line: pr.line };
+        pr.gen = null;
+      }
+      return;
+    }
+    pr.busy = 0;
+    pr.settle += 1;
+    if (pr.settle < 3) return;
+    try {
+      for (let g = 0; g < 500; g++) {
+        const y = pr.gen!.next();
+        if (y.done) {
+          pr.gen = null;
+          return;
+        }
+        if (y.value.t === 'line') continue;
+        if (y.value.t === 'act') {
+          pr.line = y.value.line;
+          pyAct(y.value);
+          return;
+        }
+      }
+    } catch (e) {
+      pr.err = e instanceof PyError ? { msg: e.message, line: e.line } : { msg: String((e as Error)?.message ?? e), line: pr.line };
+      pr.gen = null;
+    }
+  }
+  const runPy = () => {
+    const pr = pyRun.current;
+    newCube(3);
+    sim.current.pose = { ...HOME };
+    sim.current.open = 1;
+    Object.assign(pr, { gen: null, target: { ...HOME }, waitUntil: 0, t: 0, settle: 0, out: [], err: null, line: 0, busy: 0 });
+    try {
+      pr.gen = run(compile(code, lang), pyHost(), lang);
+    } catch (e) {
+      pr.err = e instanceof PyError ? { msg: e.message, line: e.line } : { msg: String((e as Error)?.message ?? e), line: 0 };
+    }
+    setPy((p) => ({ ...p, run: !!pr.gen, err: pr.err, out: [] }));
+  };
+  // leaving the Python mode: one cube again and no program running
+  useEffect(() => {
+    if (mode === 'py') return;
+    pyRun.current.gen = null;
+    if (sim.current.cubes.length !== 1) newCube(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+  const stopPy = () => {
+    pyRun.current.gen = null;
+    setPy((p) => ({ ...p, run: false }));
   };
 
   const f = fk(ui.pose);
@@ -361,7 +571,7 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
         >
           {(ui.done || ui.table || (mode === 'ik' && !solved)) && (
             <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 px-4 py-2 rounded-full bg-[#1A1C21]/95 border border-[#2c2f36] text-[13px] font-medium text-[#EDEDED] text-center max-w-[90%]">
-              {ui.done ? L('Кубик в лотке! ★', 'The cube is in the tray! ★') : ui.table ? L('Рука упирается в стол', 'The arm is pressing into the table') : L('Точка вне рабочей зоны — рука не дотянется', 'The point is out of reach')}
+              {ui.done ? (mode === 'py' ? L('Все три кубика в лотке по порядку! ★', 'All three cubes are in the tray in order! ★') : L('Кубик в лотке! ★', 'The cube is in the tray! ★')) : ui.table ? L('Рука упирается в стол', 'The arm is pressing into the table') : L('Точка вне рабочей зоны — рука не дотянется', 'The point is out of reach')}
             </div>
           )}
         </Stage3D>
@@ -379,8 +589,8 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
           ))}
         </div>
         <div className="rounded-xl border border-line bg-surface p-4">
-          <div className="text-xs font-medium text-accent">{mode === 'fk' ? L('Прямая задача: углы → точка', 'Forward kinematics: angles → point') : L('Обратная задача: точка → углы', 'Inverse kinematics: point → angles')}</div>
-          {mode === 'fk' ? (
+          <div className="text-xs font-medium text-accent">{mode !== 'ik' ? L('Прямая задача: углы → точка', 'Forward kinematics: angles → point') : L('Обратная задача: точка → углы', 'Inverse kinematics: point → angles')}</div>
+          {mode !== 'ik' ? (
             <p className="mt-1 font-mono text-[13px] leading-relaxed text-ink break-words">
               r = L₁·cos θ₁ + L₂·cos(θ₁+θ₂) + L₃·cos(θ₁+θ₂+θ₃) = {fmt(ARM.L1 * Math.cos(ui.pose.sh * D2R))} + {fmt(ARM.L2 * Math.cos((ui.pose.sh + ui.pose.el) * D2R))} + {fmt(ARM.L3 * Math.cos((ui.pose.sh + ui.pose.el + ui.pose.wr) * D2R))} = {fmt(f.tip.r)} {L('см', 'cm')}
               <br />
@@ -416,9 +626,80 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
           >
             {L('Точка (обратная задача)', 'A point (IK)')}
           </Button>
+          <Button
+            size="sm"
+            variant={mode === 'py' ? 'primary' : 'outline'}
+            className="text-xs flex-1"
+            onPress={() => {
+              setMode('py');
+              pyRun.current.target = { ...sim.current.pose, grip: false };
+              newCube(3);
+            }}
+          >
+            🐍 Python
+          </Button>
         </div>
         <p className="text-xs leading-relaxed text-ink-2">{L('Задание: перенеси красный кубик в зелёный лоток. Подведи захват к кубику сверху, сожми, подними и отпусти над лотком.', 'Task: move the red cube into the green tray. Bring the gripper down onto the cube, close, lift and let go over the tray.')}</p>
-        {mode === 'fk' ? (
+        {mode === 'py' ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-xs leading-relaxed text-ink-2">{L('Миссия: перенеси три кубика в лоток по порядку — красный, зелёный, синий (можно ставить друг на друга). Кубики каждый раз лежат по-новому, поэтому координаты бери из cube_x() и cube_z().', 'Mission: move the three cubes into the tray in order: red, green, blue (stacking is fine). The cubes lie somewhere new every time, so take the coordinates from cube_x() and cube_z().')}</p>
+            <div className="flex gap-1 text-xs">
+              {(['red', 'green', 'blue'] as const).map((c, i) => (
+                <span key={c} className="flex-1 text-center rounded-md py-1 border" style={{ borderColor: py.order[i] ? (py.order[i] === c ? '#12A594' : '#E5484D') : 'var(--color-line, #333)', color: py.order[i] === c ? '#12A594' : undefined }}>
+                  {i + 1}. {c === 'red' ? L('красный', 'red') : c === 'green' ? L('зелёный', 'green') : L('синий', 'blue')} {py.order[i] === c ? '✓' : py.order[i] ? '✗' : ''}
+                </span>
+              ))}
+            </div>
+            <textarea
+              data-no-ky
+              value={code}
+              spellCheck={false}
+              translate="no"
+              aria-label={L('Программа руки на Python', 'The arm program in Python')}
+              onChange={(e) => {
+                setCode(e.target.value);
+                try {
+                  localStorage.setItem('arm-py', e.target.value);
+                } catch {
+                  /* private mode */
+                }
+              }}
+              className="h-[260px] resize-none rounded-lg border border-line bg-[#0E1016] p-3 font-mono text-[12.5px] leading-[19px] text-[#E6E9F2] outline-none whitespace-pre overflow-auto caret-[#2BC4AE]"
+            />
+            <div className="flex gap-2">
+              <Button className="flex-1 text-sm font-medium" onPress={() => (py.run ? stopPy() : runPy())}>
+                {py.run ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />} {py.run ? L('Стоп', 'Stop') : L('Запустить', 'Run')}
+              </Button>
+              <Button size="sm" variant="ghost" className="text-xs" onPress={() => setCode(ARM_EXAMPLE)}>
+                {L('Решение', 'Solution')}
+              </Button>
+              <Button size="sm" variant="ghost" className="text-xs" onPress={() => setCode(ARM_STARTER)}>
+                {L('Заготовка', 'Starter')}
+              </Button>
+            </div>
+            <div data-no-ky className="h-[90px] overflow-y-auto rounded-lg border border-line bg-[#0A0C11] px-3 py-2 font-mono text-[12px] leading-[18px]">
+              {py.run && <div className="text-[#4A5060]">{L(`строка ${py.line}`, `line ${py.line}`)}</div>}
+              {py.out.map((l, i) => (
+                <div key={i} className="text-[#C9CED6]">
+                  {l}
+                </div>
+              ))}
+              {py.err && (
+                <div className="text-[#FF8F93]">
+                  {py.err.line ? L(`Строка ${py.err.line}: `, `Line ${py.err.line}: `) : ''}
+                  {py.err.msg}
+                </div>
+              )}
+            </div>
+            <div className="grid gap-1">
+              {ARM_API.map(([sig, ru, en]) => (
+                <div key={sig} className="text-xs leading-relaxed">
+                  <code data-no-ky className="font-mono text-[#12A594]">{sig}</code> <span className="text-ink-2">— {lang === 'ru' ? ru : en}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : mode === 'fk' ? (
           <div className="flex flex-col gap-3">
             {sl(L('Основание', 'Base'), 'base', 'φ')}
             {sl(L('Плечо', 'Shoulder'), 'sh', 'θ₁')}
@@ -437,7 +718,7 @@ export const Arm3D: React.FC<{ lang: Lang }> = ({ lang }) => {
           <Button className="flex-1 text-sm font-medium" isDisabled={playing} onPress={() => setTarget((p) => ({ ...p, grip: !p.grip }))}>
             <Hand className="w-4 h-4" /> {target.grip ? L('Отпустить', 'Let go') : L('Сжать захват', 'Close the gripper')}
           </Button>
-          <Button variant="outline" className="text-sm" aria-label={L('Новый кубик', 'A new cube')} onPress={newCube}>
+          <Button variant="outline" className="text-sm" aria-label={L('Новый кубик', 'A new cube')} onPress={() => newCube()}>
             <RotateCcw className="w-4 h-4" />
           </Button>
         </div>

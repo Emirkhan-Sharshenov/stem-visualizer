@@ -252,11 +252,14 @@ export function badges(p: Progress, totals: Record<string, number>): Badge[] {
     b('all', '🌌', 'Вся программа', 'Whole course', 'Пройди все темы', 'Complete every topic', done, totals.all ?? 660),
     // robotics: the workbench, the robot lab and the workshop
     b('circuit', '💡', 'Первая схема', 'First circuit', 'Выполни миссию на верстаке', 'Complete a workbench mission', countLabs(p, 'bench-'), 1),
-    b('engineer', '🔌', 'Схемотехник', 'Circuit builder', 'Выполни все 9 миссий верстака', 'Complete all 9 workbench missions', countLabs(p, 'bench-'), 9),
+    b('engineer', '🔌', 'Схемотехник', 'Circuit builder', 'Выполни все 12 миссий верстака', 'Complete all 12 workbench missions', countLabs(p, 'bench-'), 12),
     b('coder', '🐍', 'Программист роботов', 'Robot coder', 'Пройди 3 задания робота на Python', 'Finish 3 robot missions in Python', countLabs(p, 'robot-py-'), 3),
     b('regulator', '🎛️', 'Свой регулятор', 'Own controller', 'Проведи робота по линии своим кодом на Python', 'Drive the robot round the line with your own Python code', p.labs['robot-py-line'] ? 1 : 0, 1),
     b('workshop', '🛠️', 'Мастер', 'Master builder', 'Получи ★★★ за 3 заказа мастерской', 'Earn ★★★ on 3 workshop orders', countLabs(p, 'workshop3-'), 3),
     b('hardware', '🔧', 'Настоящее железо', 'Real hardware', 'Запусти программу на настоящей плате', 'Run a program on a real board', p.labs['real-board'] ? 1 : 0, 1),
+    b('duelist', '🥊', 'Сумоист', 'Sumo fighter', 'Победи в робо-сумо программу соперника', 'Beat a rival’s program at robot sumo', p.labs['robot-py-duel'] ? 1 : 0, 1),
+    b('olympian', '🏅', 'Олимпиадник', 'Olympian', 'Доставь все грузы в задаче «Олимпиада»', 'Deliver all the loads in the Olympiad task', p.labs['robot-py-olymp'] ? 1 : 0, 1),
+    b('armcoder', '🦾', 'Программист манипулятора', 'Arm programmer', 'Перенеси три кубика рукой-манипулятором по программе на Python', 'Move three cubes with the robot arm by a Python program', p.labs['robot-arm-py'] ? 1 : 0, 1),
   ];
 }
 

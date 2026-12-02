@@ -30,6 +30,7 @@ import { ProGate } from '../pro/ProPage';
 import { gradeName } from '../../data/curriculum/index';
 import { isLabRef, LAB_TASKS, labTask, openLabTask } from '../../lib/labTasks';
 import { RoboCourse } from './RoboCourse';
+import { CourseReport } from './CourseReport';
 
 type Lang = 'ru' | 'en';
 type OpenTopic = (id: string) => void;
@@ -181,7 +182,7 @@ const NewAssignment: React.FC<{ lang: Lang; classId: string; onDone: () => void 
 
 const ClassView: React.FC<{ lang: Lang; cls: ClassRow; onBack: () => void; onDeleted: () => void }> = ({ lang, cls, onBack, onDeleted }) => {
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
-  const [tab, setTab] = useState<'students' | 'assignments'>('students');
+  const [tab, setTab] = useState<'students' | 'assignments' | 'robo'>('students');
   const [students, setStudents] = useState<Student[] | null>(null);
   const [tasks, setTasks] = useState<Assignment[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -244,6 +245,7 @@ const ClassView: React.FC<{ lang: Lang; cls: ClassRow; onBack: () => void; onDel
           [
             ['students', L(`Ученики · ${students?.length ?? 0}`, `Students · ${students?.length ?? 0}`)],
             ['assignments', L(`Задания · ${tasks.length}`, `Assignments · ${tasks.length}`)],
+            ['robo', L('🤖 Курс робототехники', '🤖 Robotics course')],
           ] as const
         ).map(([id, label]) => (
           <Button variant={tab === id ? 'outline' : 'ghost'} className={`text-sm ${tab === id ? 'font-medium' : ''}`} key={id} onPress={() => setTab(id)}>
@@ -254,6 +256,8 @@ const ClassView: React.FC<{ lang: Lang; cls: ClassRow; onBack: () => void; onDel
 
       {students === null ? (
         <Loader2 className="w-5 h-5 animate-spin text-ink-3" />
+      ) : tab === 'robo' ? (
+        <CourseReport lang={lang} className={cls.name} students={students} />
       ) : tab === 'students' ? (
         <div className="grid lg:grid-cols-[1fr_300px] gap-4 items-start">
           {students.length === 0 ? (
