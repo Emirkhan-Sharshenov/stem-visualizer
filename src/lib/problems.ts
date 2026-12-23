@@ -981,6 +981,89 @@ PROBLEMS.push(
       return { prompt: t(`Рука из двух звеньев: l₁ = ${l1} см, l₂ = ${l2} см, θ₁ = ${t1}°, θ₂ = ${t2}° (относительно первого звена). Найди ${wantX ? 'x' : 'y'} схвата.`, `A two-link arm: l₁ = ${l1} cm, l₂ = ${l2} cm, θ₁ = ${t1}°, θ₂ = ${t2}° (relative to the first link). Find the gripper’s ${wantX ? 'x' : 'y'}.`), answer: ans, unit: U.cm, wrong: [slip, wantX ? y : x, l1 + l2], digits: 1, solution: t(`${wantX ? 'x' : 'y'} = l₁·${f} θ₁ + l₂·${f}(θ₁ + θ₂) = ${l1}·${f} ${t1}° + ${l2}·${f} ${t1 + t2}° ≈ ${n(ans)} см`, `${wantX ? 'x' : 'y'} = l₁ ${f} θ₁ + l₂ ${f}(θ₁ + θ₂) = ${l1}·${f} ${t1}° + ${l2}·${f} ${t1 + t2}° ≈ ${ans} cm`) };
     },
   },
+  {
+    id: 'robo-ohm', subject: 'robotics', grade: 10, topics: ['r10-circuit'], title: t('Закон Ома в схеме робота', 'Ohm’s law in a robot circuit'),
+    make: (r) => {
+      const U0 = pick(r, [3.3, 5, 6, 9]);
+      const R = pick(r, [100, 220, 330, 470, 1000, 2200]);
+      const I = round((U0 / R) * 1000, 1);
+      return { prompt: t(`К источнику ${n(U0)} В подключён резистор ${R} Ом. Какой ток пойдёт через него, в миллиамперах?`, `A ${R} Ω resistor is connected to ${U0} V. What current flows through it, in milliamps?`), answer: I, unit: t('мА', 'mA'), wrong: [round((U0 * R) / 1000, 1), round(R / U0, 1), round(I * 10, 1)], digits: 1, solution: t(`I = U / R = ${n(U0)} / ${R} ≈ ${n(round(U0 / R, 4))} А = ${n(I)} мА`, `I = U / R = ${U0} / ${R} ≈ ${round(U0 / R, 4)} A = ${I} mA`) };
+    },
+  },
+  {
+    id: 'robo-divider', subject: 'robotics', grade: 10, topics: ['r10-circuit', 'r10-power'], title: t('Делитель напряжения', 'A voltage divider'),
+    make: (r) => {
+      const U0 = pick(r, [6, 7.4, 9, 12]);
+      const R1 = pick(r, [1, 2.2, 4.7, 10]);
+      const R2 = pick(r, [1, 2.2, 4.7, 10]);
+      const out = round((U0 * R2) / (R1 + R2), 2);
+      return { prompt: t(`Чтобы следить за батареей ${n(U0)} В, её подключили к делителю: R₁ = ${n(R1)} кОм сверху, R₂ = ${n(R2)} кОм снизу. Какое напряжение получит аналоговый вход?`, `To watch a ${U0} V battery it feeds a divider: R₁ = ${R1} kΩ on top, R₂ = ${R2} kΩ below. What voltage does the analogue input get?`), answer: out, unit: U.V, wrong: [round((U0 * R1) / (R1 + R2), 2), round(U0 / 2, 2) === out ? round(U0, 2) : round(U0 / 2, 2), round((U0 * R2) / R1, 2)], digits: 2, solution: t(`U_вых = U · R₂ / (R₁ + R₂) = ${n(U0)} · ${n(R2)} / ${n(round(R1 + R2, 1))} ≈ ${n(out)} В`, `U_out = U · R₂ / (R₁ + R₂) = ${U0} · ${R2} / ${round(R1 + R2, 1)} ≈ ${out} V`) };
+    },
+  },
+  {
+    id: 'robo-stepper', subject: 'robotics', grade: 10, topics: ['r10-stepper'], title: t('Шаги шагового мотора', 'Stepper steps'),
+    make: (r) => {
+      const a = pick(r, [30, 45, 60, 90, 120, 180, 270]);
+      const N = Math.round((a / 360) * 2048);
+      return { prompt: t(`У шагового мотора 28BYJ-48 2048 шагов на оборот. Сколько шагов дать, чтобы вал повернулся на ${a}°?`, `A 28BYJ-48 stepper has 2048 steps per turn. How many steps turn the shaft by ${a}°?`), answer: N, wrong: [Math.round((a / 180) * 2048), a * 2048, Math.round(2048 / a)], solution: t(`N = 2048 · ${a}° / 360° ≈ ${N} шагов`, `N = 2048 · ${a}° / 360° ≈ ${N} steps`) };
+    },
+  },
+  {
+    id: 'robo-neo', subject: 'robotics', grade: 10, topics: ['r10-neopixel', 'r10-power'], title: t('Ток ленты NeoPixel', 'A NeoPixel strip’s current'),
+    make: (r) => {
+      const N = pick(r, [8, 16, 30, 60, 144]);
+      const pct = pick(r, [25, 50, 100]);
+      const I = round((N * 60 * pct) / 100 / 1000, 2);
+      const full = round((N * 60) / 1000, 2);
+      return { prompt: t(`Лента из ${N} светодиодов WS2812 горит белым на ${pct} % яркости. Каждый светодиод на полной яркости берёт 60 мА. Какой ток нужен ленте, в амперах?`, `A strip of ${N} WS2812 LEDs glows white at ${pct} % brightness. Each LED draws 60 mA at full. What current does the strip need, in amps?`), answer: I, unit: U.A, wrong: [round((N * 20 * pct) / 100 / 1000, 2), full === I ? round(I * 2, 2) : full, round(I * 10, 2)], digits: 2, solution: t(`I = ${N} · 60 мА · ${pct} % = ${n(round(I * 1000, 0))} мА ≈ ${n(I)} А`, `I = ${N} · 60 mA · ${pct} % = ${round(I * 1000, 0)} mA ≈ ${I} A`) };
+    },
+  },
+  {
+    id: 'robo-battery', subject: 'robotics', grade: 10, topics: ['r10-power'], title: t('Сколько проработает аккумулятор', 'How long a battery lasts'),
+    make: (r) => {
+      const C = pick(r, [1000, 1500, 2000, 2500, 3000]);
+      const I = pick(r, [200, 250, 400, 500, 750, 1000]);
+      const h = round(C / I, 2);
+      return { prompt: t(`Ёмкость аккумулятора ${C} мА·ч, робот потребляет в среднем ${I} мА. Сколько часов он проработает?`, `The battery holds ${C} mAh and the robot draws ${I} mA on average. How many hours will it run?`), answer: h, unit: t('ч', 'h'), wrong: [round(I / C, 2), round((C * I) / 1000000, 2), round(h * 60, 0)], digits: 2, solution: t(`t ≈ C / I = ${C} / ${I} ≈ ${n(h)} ч`, `t ≈ C / I = ${C} / ${I} ≈ ${h} h`) };
+    },
+  },
+  {
+    id: 'robo-gyro', subject: 'robotics', grade: 7, topics: ['r7-imu', 'r7-encoder'], title: t('Угол по гироскопу', 'An angle from the gyro'),
+    make: (r) => {
+      const w = pick(r, [20, 30, 45, 60, 90, 120]);
+      const tt = pick(r, [0.5, 1.5, 2, 2.5]);
+      const a = round(w * tt, 1);
+      return { prompt: t(`Гироскоп показывает, что робот поворачивается со скоростью ${w} °/с. На какой угол он повернётся за ${n(tt)} с?`, `The gyro shows the robot turning at ${w} °/s. How far does it turn in ${tt} s?`), answer: a, unit: DEG, wrong: [round(w / tt, 1), w, round(a * 2, 1)], digits: 1, solution: t(`θ = ω · t = ${w} · ${n(tt)} = ${n(a)}°`, `θ = ω · t = ${w} · ${tt} = ${a}°`) };
+    },
+  },
+  {
+    id: 'robo-tilt', subject: 'robotics', grade: 7, topics: ['r7-imu'], title: t('Наклон по акселерометру', 'Tilt from the accelerometer'),
+    make: (r) => {
+      const a = pick(r, [10, 20, 30, 60]);
+      const ax = round(Math.sin(rad(a)), 3);
+      const az = round(Math.cos(rad(a)), 3);
+      return { prompt: t(`Акселерометр неподвижного робота показывает a_x = ${n(ax)} g и a_z = ${n(az)} g. На какой угол он наклонён?`, `A still robot’s accelerometer reads a_x = ${ax} g and a_z = ${az} g. How far is it tilted?`), answer: a, unit: DEG, wrong: [90 - a, Math.round(ax * 90), Math.round(a / 2)], solution: t(`θ = arctg(a_x / a_z) = arctg(${n(round(ax / az, 3))}) ≈ ${a}°`, `θ = arctan(a_x / a_z) = arctan(${round(ax / az, 3)}) ≈ ${a}°`) };
+    },
+  },
+  {
+    id: 'robo-grip', subject: 'robotics', grade: 9, topics: ['r9-sumo'], title: t('Сила тяги сумоиста', 'A sumo robot’s traction'),
+    make: (r) => {
+      const m = pick(r, [0.5, 1.5, 2, 3]);
+      const mu = pick(r, [0.4, 0.6, 0.8, 1.2]);
+      const F = round(mu * m * 9.8, 2);
+      return { prompt: t(`Робот-сумоист массой ${n(m)} кг, коэффициент трения шин о ринг μ = ${n(mu)}. Какую наибольшую силу он может развить, толкая соперника? g = 9,8 м/с².`, `A ${m} kg sumo robot has tyre friction μ = ${mu} on the ring. What is the largest force it can push with? g = 9.8 m/s².`), answer: F, unit: U.N, wrong: [round(m * 9.8, 2), round(mu * m, 2), round((m * 9.8) / mu, 2)], digits: 2, solution: t(`F = μ · m · g = ${n(mu)} · ${n(m)} · 9,8 ≈ ${n(F)} Н — поэтому сумоисты тяжёлые и с липкими шинами`, `F = μ · m · g = ${mu} · ${m} · 9.8 ≈ ${F} N, which is why sumo robots are heavy with sticky tyres`) };
+    },
+  },
+  {
+    id: 'robo-olymp', subject: 'robotics', grade: 9, topics: ['r9-contest'], title: t('Баллы на олимпиаде', 'Olympiad points'),
+    make: (r) => {
+      const loads = int(r, 2, 3);
+      const tt = int(r, 21, 45);
+      const bonus = Math.max(0, Math.round(30 - Math.max(0, tt - 20)));
+      const pts = loads * 15 + 25 + bonus;
+      return { prompt: t(`Олимпиада: 15 баллов за каждый груз, 25 за возвращение на базу и бонус за скорость 30 − (t − 20), но не меньше 0. Робот забрал ${loads} груза и вернулся на базу за ${tt} с. Сколько баллов?`, `Olympiad: 15 points per load, 25 for returning to base and a speed bonus of 30 − (t − 20), at least 0. The robot took ${loads} loads and got back to base in ${tt} s. How many points?`), answer: pts, wrong: [loads * 15 + 25, loads * 15 + 25 + 30 === pts ? pts + 15 : loads * 15 + 25 + 30, loads * 15 + bonus], solution: t(`${loads} · 15 + 25 + ${bonus} = ${pts}`, `${loads} · 15 + 25 + ${bonus} = ${pts}`) };
+    },
+  },
 );
 
 // procedural problems from the textbook's formulas (src/lib/laws.ts)
