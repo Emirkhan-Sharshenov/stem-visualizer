@@ -27,7 +27,10 @@ export const Marathon: React.FC<{ lang: Lang; subject: string; onBack: () => voi
   const level = Math.min(3, Math.floor(score / 5));
   const pool = useMemo(() => {
     const maxGrade = [8, 9, 10, 11][level];
-    return PROBLEMS.filter((g) => (subject === 'all' || g.subject === subject) && g.grade <= maxGrade);
+    const all = PROBLEMS.filter((g) => (subject === 'all' || g.subject === subject) && g.grade <= 11);
+    // astronomy starts in grade 11, so a subject without easier problems begins with the easiest it has
+    const top = Math.max(maxGrade, Math.min(...all.map((g) => g.grade)));
+    return all.filter((g) => g.grade <= top);
   }, [level, subject]);
   const gen = pool[seed % pool.length];
   const q = useMemo(() => problemQuestion(gen, seed), [gen, seed]);

@@ -2,6 +2,7 @@ import type { Question } from './quiz';
 import { hashStr, rng, shuffle } from './quiz';
 import { LAW_PROBLEMS, SUM_LAW_PROBLEMS } from './laws';
 import { MATH_PROBLEMS } from './mathProblems';
+import { MORE_PROBLEMS } from './moreProblems';
 
 /*
  * Calculation problems generated with fresh numbers every time.
@@ -23,7 +24,7 @@ interface Problem {
 
 export interface ProblemGen {
   id: string;
-  subject: 'physics' | 'chemistry' | 'biology' | 'mathematics' | 'robotics';
+  subject: 'physics' | 'chemistry' | 'biology' | 'mathematics' | 'astronomy' | 'robotics';
   grade: number;
   topics: string[];
   title: T2;
@@ -1067,7 +1068,7 @@ PROBLEMS.push(
 );
 
 // procedural problems from the textbook's formulas (src/lib/laws.ts)
-PROBLEMS.push(...LAW_PROBLEMS, ...SUM_LAW_PROBLEMS, ...MATH_PROBLEMS);
+PROBLEMS.push(...LAW_PROBLEMS, ...SUM_LAW_PROBLEMS, ...MATH_PROBLEMS, ...MORE_PROBLEMS);
 
 /* ---------- to quiz questions ---------- */
 

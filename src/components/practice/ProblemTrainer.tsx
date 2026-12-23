@@ -142,7 +142,7 @@ export const ProblemTrainer: React.FC<{ lang: Lang; onOpenTopic?: (id: string) =
         <span className="min-w-0 flex-1">
           <span className={`block ${compact ? 'text-sm' : 'text-[15px]'} font-medium text-ink`}>{g.title[lang]}</span>
           <span className="block text-xs text-ink-3">
-            {NAME[g.subject][lang]} · {g.grade} {L('кл.', 'gr.')}
+            {NAME[g.subject][lang]} · {g.grade > 11 ? gradeName(g.grade, lang) : `${g.grade} ${L('кл.', 'gr.')}`}
             {st && ` · ${st.ok}/${st.total}`}
           </span>
         </span>
@@ -170,7 +170,7 @@ export const ProblemTrainer: React.FC<{ lang: Lang; onOpenTopic?: (id: string) =
           {L('Марафон: 3 жизни', 'Marathon: 3 lives')}
           {(marathonBest ?? 0) > 0 && <span className="font-mono text-xs opacity-70">{L('рекорд', 'best')} {marathonBest}</span>}
         </Button>
-        <Button className="text-sm font-medium" onPress={() => setRun({ gens: [...list].sort(() => Math.random() - 0.5), title: L('Смешанные задачи', 'Mixed problems') })}>
+        <Button className="text-sm font-medium" onPress={() => setRun({ gens: list.filter((g) => g.grade <= 11).sort(() => Math.random() - 0.5), title: L('Смешанные задачи', 'Mixed problems') })}>
           <Shuffle className="w-4 h-4" strokeWidth={1.75} />
           {L('Решать вперемешку', 'Mixed run')}
         </Button>
