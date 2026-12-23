@@ -1,11 +1,13 @@
-import { section } from './types';
+import { PointTuple, Section, section } from './types';
+import { MORE } from './roboticsMore';
+import { NEW_TOPICS } from './roboticsNew';
 
 /* Robotics, from "what is a robot" in grade 5 to manipulators and machine vision in grade 11. Most topics open the robot
    lab on the matching tab: a program of blocks, line following, or the rangefinder. */
 
 const R = 'robotics';
 
-export const ROBOTICS = [
+const BASE = [
   section(R, 5, 'intro', ['Что такое робот', 'What a robot is'], [
     {
       id: 'r5-what',
@@ -420,3 +422,16 @@ export const ROBOTICS = [
     },
   ]),
 ];
+
+/* every topic gets its extra detail (roboticsMore.ts), and each section its new topics (roboticsNew.ts) */
+const toPoint = ([tr, te, xr, xe]: PointTuple) => ({ title: { ru: tr, en: te }, text: { ru: xr, en: xe } });
+export const ROBOTICS: Section[] = BASE.map((s) => {
+  const added = NEW_TOPICS[s.id] ? section(R, s.grade, s.id.split('-').slice(2).join('-'), [s.title.ru, s.title.en], NEW_TOPICS[s.id]).topics : [];
+  return {
+    ...s,
+    topics: [...s.topics, ...added].map((t) => {
+      const more = MORE[t.id] ?? [];
+      return { ...t, points: [...t.points, ...more.map(toPoint)], keywords: [...t.keywords, ...more.flatMap((p) => [p[0], p[1]]).map((k) => k.toLowerCase())] };
+    }),
+  };
+});

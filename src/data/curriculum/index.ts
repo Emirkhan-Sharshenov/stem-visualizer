@@ -28,11 +28,25 @@ import { MATH_11 } from './math11';
 import { ASTRONOMY_11 } from './astronomy11';
 import { ROBOTICS } from './robotics';
 import { ASTRONOMY_UNI, BIOLOGY_UNI, CHEMISTRY_UNI, MATH_UNI, PHYSICS_UNI } from './university';
+import { DETAIL } from './more';
 
 export * from './types';
 
 /** Newly authored curriculum, by subject and grade */
-const AUTHORED: Section[] = [...PHYSICS_7, ...PHYSICS_8, ...PHYSICS_9, ...PHYSICS_10, ...PHYSICS_11, ...CHEMISTRY_8, ...CHEMISTRY_9, ...CHEMISTRY_10, ...CHEMISTRY_11, ...BIOLOGY_5, ...BIOLOGY_6, ...BIOLOGY_7, ...BIOLOGY_8, ...BIOLOGY_9, ...BIOLOGY_10, ...BIOLOGY_11, ...MATH_5, ...MATH_6, ...MATH_7, ...MATH_8, ...MATH_9, ...MATH_10, ...MATH_11, ...ASTRONOMY_11, ...ROBOTICS, ...PHYSICS_UNI, ...CHEMISTRY_UNI, ...BIOLOGY_UNI, ...MATH_UNI, ...ASTRONOMY_UNI];
+const AUTHORED_BASE: Section[] = [...PHYSICS_7, ...PHYSICS_8, ...PHYSICS_9, ...PHYSICS_10, ...PHYSICS_11, ...CHEMISTRY_8, ...CHEMISTRY_9, ...CHEMISTRY_10, ...CHEMISTRY_11, ...BIOLOGY_5, ...BIOLOGY_6, ...BIOLOGY_7, ...BIOLOGY_8, ...BIOLOGY_9, ...BIOLOGY_10, ...BIOLOGY_11, ...MATH_5, ...MATH_6, ...MATH_7, ...MATH_8, ...MATH_9, ...MATH_10, ...MATH_11, ...ASTRONOMY_11, ...ROBOTICS, ...PHYSICS_UNI, ...CHEMISTRY_UNI, ...BIOLOGY_UNI, ...MATH_UNI, ...ASTRONOMY_UNI];
+/** every topic with its extra detail from more/ (examples, facts, worked problems) */
+const AUTHORED: Section[] = AUTHORED_BASE.map((s) => ({
+  ...s,
+  topics: s.topics.map((t) => {
+    const more = DETAIL[t.id];
+    if (!more) return t;
+    return {
+      ...t,
+      points: [...t.points, ...more.map(([tr, te, xr, xe]) => ({ title: { ru: tr, en: te }, text: { ru: xr, en: xe } }))],
+      keywords: [...t.keywords, ...more.flatMap((p) => [p[0], p[1]]).map((k) => k.toLowerCase())],
+    };
+  }),
+}));
 
 export const SUBJECTS: StemCategory[] = ['physics', 'chemistry', 'biology', 'mathematics', 'astronomy', 'robotics'];
 

@@ -242,8 +242,8 @@ export const ASTRONOMY_11 = [
       id: 'a11-exoplanets',
       title: ['Экзопланеты и поиск жизни', 'Exoplanets and the search for life'],
       intro: [
-        'Сегодня известно больше 5500 планет у других звёзд. Некоторые находятся в «зоне жизни», где может быть жидкая вода.',
-        'More than 5500 planets around other stars are known today; some lie in the “habitable zone” where liquid water could exist.',
+        'Сегодня известно больше 6000 планет у других звёзд. Некоторые находятся в «зоне жизни», где может быть жидкая вода.',
+        'More than 6000 planets around other stars are known today; some lie in the “habitable zone” where liquid water could exist.',
       ],
       points: [
         ['Метод транзитов', 'Transit method', 'Когда планета проходит перед звездой, её блеск чуть падает; по глубине провала узнают размер планеты.', 'When a planet crosses its star, the star dims slightly; the dip’s depth gives the planet’s size.'],

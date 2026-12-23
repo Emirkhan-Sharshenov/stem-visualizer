@@ -225,7 +225,7 @@ export const BIOLOGY_8 = [
       ],
       points: [
         ['Воздухоносные пути', 'Airways', 'Носовая полость (греет и чистит воздух), гортань (голос), трахея, бронхи.', 'Nasal cavity (warms and filters air), larynx (voice), trachea, bronchi.'],
-        ['Лёгкие', 'Lungs', '700 миллионов альвеол, площадь поверхности как у теннисного корта.', '700 million alveoli with the surface area of a tennis court.'],
+        ['Лёгкие', 'Lungs', 'Около 500 миллионов альвеол, их общая поверхность 70–80 м² — как просторная квартира.', 'About 500 million alveoli with a total surface of 70–80 m², the size of a roomy flat.'],
         ['Газообмен', 'Gas exchange', 'В лёгких O₂ уходит в кровь, CO₂ — из крови; в тканях — наоборот, путём диффузии.', 'In the lungs O₂ enters the blood and CO₂ leaves; in tissues the reverse, by diffusion.'],
       ],
       sim: { moment: 'moment_diffusion' },
