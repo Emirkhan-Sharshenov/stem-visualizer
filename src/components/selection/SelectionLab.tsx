@@ -6,6 +6,7 @@ import { eatChance, Env, firstGeneration, isDark, Moth, nextGeneration, place, r
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 type Lang = 'ru' | 'en';
 const ASPECT = 0.62;
@@ -346,6 +347,15 @@ export const SelectionLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-selection"
+        list={[
+            goal('dark', ['Доведи долю тёмных бабочек до 90 %', 'Bring the share of dark moths to 90 %'], ['На закопчённой коре птицы замечают светлых. Дай смениться поколениям.', 'On sooty bark birds spot the light ones. Let the generations pass.'], cur.dark >= 0.9),
+            goal('light', ['Верни светлых бабочек, когда воздух очистился', 'Bring the light moths back once the air is clean'], ['Сначала получи тёмную популяцию, потом переключи кору на чистую.', 'First get a dark population, then switch to clean bark.'], env === 'clean' && cur.dark <= 0.3 && history.some((h) => h.dark >= 0.7)),
+            goal('hidden', ['Найди поколение, где светлых бабочек нет, а их аллель жив', 'Find a generation with no light moths though their allele survives'], ['Рецессивный аллель прячется у гетерозигот Cc.', 'The recessive allele hides in heterozygotes Cc.'], cur.cc === 0 && cur.q > 0),
+        ]}
+      />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -214,6 +215,13 @@ export const MomentDiffusion: React.FC<MomentDiffusionProps> = ({ lang }) => {
   const ratio = shown.cold > 8 ? shown.hot / shown.cold : 0;
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_diffusion',
+        list: [
+          goal('long', ['Дай краске расходиться не меньше минуты', 'Let the dye spread for at least a minute'], ['Ускорь время. Пятно растёт как √t, поэтому со временем всё медленнее.', 'Speed time up. The spot grows as √t, so it slows down as time goes on.'], shown.t >= 60),
+          goal('freeze', ['Останови время и сравни пятна через 10 секунд или позже', 'Stop time and compare the spots after 10 seconds or more'], ['Нажми паузу и посмотри, во сколько раз пятно в горячей воде шире.', 'Press pause and see how many times wider the spot in hot water is.'], !playing && shown.t >= 10),
+        ],
+      }}
       badge={ru ? '7 класс · Физика' : 'Grade 7 · Physics'}
       formula="σ = √(2Dt),  D ∝ T / η"
       title={ru ? 'Диффузия: в горячей воде краска расходится быстрее' : 'Diffusion: dye spreads faster in hot water'}

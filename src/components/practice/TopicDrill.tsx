@@ -8,6 +8,7 @@ import { progress } from '../../lib/progress';
 import { Formula } from '../Formula';
 import { questionDetail, useScreenDetail } from '../../lib/pageContext';
 import { gradeName } from '../../data/curriculum/index';
+import { SolveDesk, SolveHelpers, useSolveHelp } from './SolveDesk';
 
 type Lang = 'ru' | 'en';
 
@@ -33,6 +34,8 @@ export const TopicDrill: React.FC<{ lang: Lang; topicId: string; onBack: () => v
 
   useScreenDetail('question-drill', q ? `Тренировка по теме «${topic.title.ru}» (${gradeName(topic.grade, 'ru')}).\n${questionDetail(q, answer)}` : null);
 
+  const help = useSolveHelp(q);
+
   if (!q) {
     return (
       <div className="flex flex-col gap-3 max-w-3xl">
@@ -47,17 +50,17 @@ export const TopicDrill: React.FC<{ lang: Lang; topicId: string; onBack: () => v
 
   const isCalc = q.id.startsWith('prob:');
   const choose = (i: number) => {
-    if (answer !== null) return;
+    if (answer !== null || help.hidden.includes(i)) return;
     setAnswer(i);
     const ok = i === q.correct;
     // prob:<generator id>:<seed>, and law generator ids contain colons themselves
     progress.recordProblem(isCalc ? q.id.slice(5, q.id.lastIndexOf(':')) : `topic:${topicId}`, ok);
     if (!ok) progress.recordMistakes([q]);
-    setStats((s) => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1, streak: ok ? s.streak + 1 : 0 }));
+    setStats((s) => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1, streak: ok ? s.streak + (help.halved ? 0 : 1) : 0 }));
   };
 
   return (
-    <div className="flex flex-col gap-4 max-w-3xl">
+    <SolveDesk lang={lang} q={q} solved={answer !== null} topicId={topicId}>
       <Button variant="ghost" className="self-start text-sm" onPress={() => onBack()}>
         <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
         {L('Все задачи', 'All problems')}
@@ -82,15 +85,16 @@ export const TopicDrill: React.FC<{ lang: Lang; topicId: string; onBack: () => v
       <div className="bg-surface border border-line rounded-xl p-5 flex flex-col gap-4">
         <span className="text-[11px] uppercase tracking-[0.05em] text-ink-3">{isCalc ? L('Расчётная задача', 'Calculation') : L('Теория', 'Theory')}</span>
         <p className="font-serif text-xl leading-snug text-ink">{q.prompt[lang]}</p>
+        <SolveHelpers lang={lang} help={help} answered={answer !== null} />
         <div className="grid sm:grid-cols-2 gap-2">
           {q.options.map((o, i) => {
             const state = answer === null ? 'idle' : i === q.correct ? 'right' : i === answer ? 'wrong' : 'dim';
             return (
               <button
                 key={i}
-                disabled={answer !== null}
+                disabled={answer !== null || help.hidden.includes(i)}
                 onClick={() => choose(i)}
-                className={`text-left px-4 py-3 rounded-xl border text-[15px] transition-colors ${isCalc ? 'font-mono' : ''} ${
+                className={`text-left px-4 py-3 rounded-xl border text-[15px] transition-colors ${isCalc ? 'font-mono' : ''} ${answer === null && help.hidden.includes(i) ? 'opacity-25 line-through pointer-events-none' : ''} ${
                   state === 'idle' ? 'bg-surface border-line hover:border-accent hover:bg-accent-soft cursor-pointer text-ink' : state === 'right' ? 'bg-[#EAF6EF] border-[#30A46C] text-ink anim-right' : state === 'wrong' ? 'bg-[#FDF0EF] border-[#E5484D] text-ink anim-wrong' : 'bg-surface border-line text-ink-3'
                 }`}
               >
@@ -127,7 +131,7 @@ export const TopicDrill: React.FC<{ lang: Lang; topicId: string; onBack: () => v
           </>
         )}
       </div>
-    </div>
+    </SolveDesk>
   );
 };
 

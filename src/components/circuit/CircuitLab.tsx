@@ -6,6 +6,8 @@ import { Hand, RotateCcw, Trash2 } from 'lucide-react';
 import { Board, COLS, DEFAULTS, ends, LAMP_MAX_P, Part, PartType, ROWS, solve, Solution } from './solver';
 import { CIRCUITS } from './presets';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 type Tool = 'hand' | 'delete' | PartType;
@@ -474,6 +476,7 @@ export const CircuitLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           ? { tone: 'warn', text: L('В цепи нет источника тока — добавь батарейку.', 'There is no power source: add a battery.') }
           : null;
 
+  useScreenDetail('lab', `Сборка цепей. Детали: ${Object.entries(board).filter(([, p]) => p.type !== 'wire').map(([k, p]) => `${NAMES[p.type].ru}${p.R ? ` ${p.R} Ом` : ''}${p.emf ? ` ${p.emf} В` : ''} (I = ${Math.abs(sol.parts[k]?.I ?? 0).toFixed(2)} А)`).join('; ') || 'нет'}.${sol.short ? ' Короткое замыкание!' : ''}`);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -634,6 +637,16 @@ export const CircuitLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           )}
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-circuits"
+        list={[
+            goal('two', ['Зажги две лампы сразу', 'Light two lamps at once'], ['Соедини их последовательно или параллельно. Сравни яркость.', 'Wire them in series or in parallel. Compare the brightness.'], Object.entries(board).filter(([k, p]) => p.type === 'lamp' && !p.burnt && (sol.parts[k]?.P ?? 0) > 0.3).length >= 2),
+            goal('amp', ['Подбери ток батареи ровно 1 А', 'Set the battery current to exactly 1 A'], ['I = ε / (R + r). Меняй сопротивление или ЭДС и смотри на приборы.', 'I = ε / (R + r). Change the resistance or the EMF and watch the meters.'], batteries.some(([k]) => Math.abs(Math.abs(sol.parts[k]?.I ?? 0) - 1) < 0.02)),
+            goal('meters', ['Измерь ток и напряжение одновременно', 'Measure current and voltage at the same time'], ['Амперметр включают последовательно, вольтметр — параллельно.', 'An ammeter goes in series, a voltmeter in parallel.'], Object.entries(board).some(([k, p]) => p.type === 'ammeter' && Math.abs(sol.parts[k]?.I ?? 0) > 0.01) && Object.entries(board).some(([k, p]) => p.type === 'voltmeter' && Math.abs(sol.parts[k]?.U ?? 0) > 0.1)),
+            goal('short', ['Устрой короткое замыкание', 'Make a short circuit'], ['Соедини полюса батареи одним проводом. Дома так делать нельзя!', 'Join the battery’s poles with a wire alone. Never do this at home!'], sol.short),
+        ]}
+      />
     </div>
   );
 };

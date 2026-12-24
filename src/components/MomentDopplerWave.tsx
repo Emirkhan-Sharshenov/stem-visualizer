@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import React, { useEffect, useRef, useState } from 'react';
 import { fitCanvas } from '../lib/canvas';
@@ -143,6 +144,14 @@ export const MomentDopplerWave: React.FC<MomentDopplerWaveProps> = ({ lang }) =>
   const fBehind = F0 / (1 + mach);
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_doppler',
+        list: [
+          goal('still', ['Останови источник: волны должны стать симметричными', 'Stop the source: the waves should become symmetrical'], ['Без движения частота одинакова во все стороны.', 'With no motion the frequency is the same in all directions.'], mach === 0),
+          goal('barrier', ['Разгони источник ровно до скорости звука', 'Bring the source exactly to the speed of sound'], ['Гребни собираются в одну стену перед источником.', 'The crests pile up into a wall in front of the source.'], Math.abs(mach - 1) < 0.01),
+          goal('cone', ['Получи конус Маха', 'Get a Mach cone'], ['Источник должен обогнать свой звук. Конус, дойдя до земли, слышен как хлопок.', 'The source has to outrun its sound. When the cone reaches the ground you hear a boom.'], mach > 1.05),
+        ],
+      }}
       badge={ru ? '9–11 класс · Физика' : 'Grades 9–11 · Physics'}
       formula="f′ = f · c / (c ∓ v)"
       title={ru ? 'Эффект Доплера: почему сирена меняет тон, проезжая мимо' : 'The Doppler effect: why a siren changes pitch as it passes'}

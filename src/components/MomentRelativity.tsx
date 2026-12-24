@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import React, { useEffect, useRef, useState } from 'react';
 import { fitCanvas } from '../lib/canvas';
@@ -128,6 +129,14 @@ export const MomentRelativity: React.FC<MomentRelativityProps> = ({ lang }) => {
   const gamma = 1 / Math.sqrt(1 - beta * beta);
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_relativity',
+        list: [
+          goal('twice', ['Замедли время на ракете вдвое', 'Halve the rate of time on the rocket'], ['γ = 2 при скорости около 0,87 c.', 'γ = 2 at about 0.87 c.'], gamma > 1.9 && gamma < 2.2),
+          goal('five', ['Замедли его в 5 раз', 'Slow it five times'], ['Чем ближе к скорости света, тем сильнее растёт γ.', 'The closer to the speed of light, the faster γ grows.'], gamma >= 5),
+          goal('rest', ['Сделай так, чтобы часы шли одинаково', 'Make both clocks run alike'], ['Останови ракету.', 'Stop the rocket.'], beta === 0),
+        ],
+      }}
       badge={ru ? '11 класс · Физика' : 'Grade 11 · Physics'}
       formula="Δt = γ·Δt₀,  γ = 1 / √(1 − v²/c²)"
       title={ru ? 'Световые часы: почему движущееся время идёт медленнее' : 'Light clocks: why moving time runs slow'}

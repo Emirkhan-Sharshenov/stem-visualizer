@@ -6,6 +6,7 @@ import { Pause, Play } from 'lucide-react';
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 /* Ripple tank. Every scene is a sum of circular waves from point sources (Huygens), so each pixel
    stores the complex amplitude C + iS once, and a frame is just h = C·cos ωt + S·sin ωt. */
@@ -388,6 +389,16 @@ export const WaveLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-waves"
+        list={[
+            goal('quiet', ['Найди курсором место, где волны двух источников гасят друг друга', 'Find with the pointer a place where the two waves cancel'], ['Разность хода должна быть полуцелой: λ/2, 3λ/2 и так далее.', 'The path difference has to be λ/2, 3λ/2 and so on.'], scene === 'two' && isMin),
+            goal('narrow', ['Заставь волну разойтись веером за одной щелью', 'Make the wave fan out behind a single slit'], ['Щель должна быть не шире длины волны.', 'The slit must be no wider than the wavelength.'], scene === 'slit' && a <= lambda),
+            goal('fringes', ['Получи в опыте Юнга частые полосы', 'Get closely spaced fringes in Young’s experiment'], ['Полосы сближаются, когда λ меньше, а щели дальше друг от друга.', 'Fringes draw together when λ is smaller and the slits are farther apart.'], scene === 'double' && d / lambda >= 4),
+            goal('sonic', ['Обгони собственную волну', 'Outrun your own wave'], ['В сцене Доплера подними скорость источника выше скорости волны.', 'In the Doppler scene raise the source speed above the wave speed.'], scene === 'doppler' && beta > 1.02),
+        ]}
+      />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -142,6 +143,14 @@ export const MomentPythagorasProof: React.FC<MomentPythagorasProofProps> = ({ la
   const num = (x: number) => (ru ? String(Math.round(x * 100) / 100).replace('.', ',') : String(Math.round(x * 100) / 100));
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_pythagoras',
+        list: [
+          goal('five', ['Построй треугольник с катетами вдвое больше, чем у треугольника 2–1', 'Build a triangle with legs twice those of a 2–1 triangle'], ['Катеты 4 и 2. Гипотенуза тоже вырастает вдвое.', 'Legs 4 and 2. The hypotenuse doubles as well.'], (a === 4 && b === 2) || (a === 2 && b === 4)),
+          goal('root', ['Получи гипотенузу √2', 'Get a hypotenuse of √2'], ['Это диагональ квадрата со стороной 1.', 'It is the diagonal of a square with side 1.'], a === 1 && b === 1),
+          goal('big', ['Сделай площадь квадрата на гипотенузе равной 61', 'Make the square on the hypotenuse 61'], ['Какие два квадрата дают в сумме 61? Это 36 и 25.', 'Which two squares add up to 61? They are 36 and 25.'], a * a + b * b === 61),
+        ],
+      }}
       badge={ru ? '8 класс · Геометрия' : 'Grade 8 · Geometry'}
       formula="a² + b² = c²"
       title={ru ? 'Теорема Пифагора: доказательство перестановкой' : "Pythagoras' theorem: a proof by rearranging"}

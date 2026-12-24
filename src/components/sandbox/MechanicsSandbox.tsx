@@ -7,6 +7,8 @@ import { Body, cloneScene, inclinePoints, Link, ropePath, Scene, Solid, Vec, Wor
 import { ball, block, COLORS, PRESETS } from './scenes';
 import { drawWorld, FORCE_STYLE, toWorld, View } from './draw';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 type Tool = 'hand' | 'rope' | 'spring' | 'delete';
@@ -468,6 +470,7 @@ export const MechanicsSandbox: React.FC<{ lang: Lang }> = ({ lang }) => {
           ? L('Нажми на то, что нужно удалить.', 'Tap what you want to delete.')
           : L('Перетаскивай тела, блоки и плоскости. Во время опыта тело можно бросить.', 'Drag bodies, pulleys and inclines. While running you can throw a body.');
 
+  useScreenDetail('lab', `Песочница механики: сцена «${preset.title.ru}», g = ${scene.laws.g} м/с², трение ${scene.laws.friction ? 'есть' : 'выключено'}, упругость ударов ${scene.laws.e}. Тела: ${scene.bodies.map((b) => `${b.id} ${b.m} кг`).join(', ')}. Опыт ${running ? 'идёт' : 'на паузе'}.`);
   return (
     <div className="flex flex-col gap-4">
       {/* presets */}
@@ -720,6 +723,16 @@ export const MechanicsSandbox: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-mechanics"
+        list={[
+            goal('hold', ['Удержи брусок на склоне не положе 20° одним трением', 'Hold a block on a slope of at least 20° by friction alone'], ['Брусок не скользит, пока tg α меньше μ. Подними трение склона и запусти опыт.', 'The block stays while tan α is less than μ. Raise the slope friction and run it.'], running && world.t > 0.8 && !scene.links.length && scene.solids.some((s) => s.kind === 'incline' && s.deg >= 20) && scene.bodies.some((b) => !b.F && Math.hypot(b.vx, b.vy) < 0.02 && Math.abs(stats.forces[b.id]?.normal.x ?? 0) > 0.5)),
+            goal('atwood', ['Уравновесь грузы на блоке', 'Balance the loads on the pulley'], ['При равных массах ускорение равно нулю, а натяжение нити — mg.', 'With equal masses the acceleration is zero and the tension is mg.'], presetId === 'atwood' && scene.bodies.length === 2 && Math.abs(scene.bodies[0].m - scene.bodies[1].m) < 1e-6),
+            goal('stick', ['Сделай удар совершенно неупругим', 'Make an impact perfectly inelastic'], ['Поставь упругость ударов на 0 в сцене со столкновением и запусти.', 'Set the bounciness to 0 in the collision scene and run it.'], presetId === 'collision' && scene.laws.e === 0 && running),
+            goal('moon', ['Запусти маятник на Луне', 'Set the pendulum swinging on the Moon'], ['Выбери маятник и поставь g = 1,6 м/с²: колебания станут медленнее.', 'Choose the pendulum and set g = 1.6 m/s²: the swing slows down.'], presetId === 'pendulum' && scene.laws.g > 1 && scene.laws.g < 2 && running),
+        ]}
+      />
     </div>
   );
 };

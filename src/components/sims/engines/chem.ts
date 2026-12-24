@@ -1,4 +1,5 @@
 import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, mixColor, rrect, SimDef, tag, TAU, text, tx, wobble } from '../kit';
+import { prop, propAt } from '../props';
 import { flame } from './heat';
 
 /* ---------- shared drawing ---------- */
@@ -6,6 +7,7 @@ import { flame } from './heat';
 function beaker(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number, liquid: string) {
   ctx.fillStyle = liquid;
   ctx.fillRect(x + 3, y + h - level, w - 6, level - 3);
+  if (prop(ctx, 'beaker', x - 4, y, w + 8, h + 1)) return;
   ctx.strokeStyle = alpha('#D5D8DE', 0.8);
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -130,8 +132,9 @@ export const dissociation: SimDef = {
       ctx.beginPath();
       ctx.arc(860, 120, 60, 0, TAU);
       ctx.fill();
-      circle(ctx, 860, 120, 20, alpha(C.yellow, 0.1 + 0.8 * lit), '#B5B8C0', 2);
-      line(ctx, [[860, 140], [860, 200], [740, 200], [740, 250]], '#8C8F98', 2);
+      if (!propAt(ctx, 'bulb', 860, 128, 56, 84)) circle(ctx, 860, 120, 20, alpha(C.yellow, 0.1 + 0.8 * lit), '#B5B8C0', 2);
+      circle(ctx, 860, 113, 15, alpha(C.yellow, 0.65 * lit));
+      line(ctx, [[860, 168], [860, 200], [740, 200], [740, 250]], '#8C8F98', 2);
       f.hit(info('Лампочка-тестер', 'Conductivity tester', 'Загорается, когда в растворе появляются свободные ионы.', 'Lights up when free ions appear in the solution.'), 860, 120, 22);
       return;
     }
@@ -448,10 +451,13 @@ export const separation: SimDef = {
       const k = ease(t, 2, 9);
       flame(ctx, 480, 450, 34, t, ease(t, 1, 2));
       line(ctx, [[400, 380], [560, 380]], '#8C8F98', 4);
-      ctx.fillStyle = '#D5D8DE';
-      ctx.beginPath();
-      ctx.ellipse(480, 360, 110, 34, 0, 0, Math.PI);
-      ctx.fill();
+      if (!prop(ctx, 'dish', 364, 340, 232, 62)) {
+        ctx.fillStyle = '#D5D8DE';
+        ctx.beginPath();
+        ctx.ellipse(480, 360, 110, 34, 0, 0, Math.PI);
+        ctx.fill();
+      }
+      prop(ctx, 'burner', 425, 448, 110, 77);
       f.hit(info('Фарфоровая чашка', 'Evaporating dish', 'Выдерживает сильный нагрев.', 'Withstands strong heating.'), 480, 375, 30);
       ctx.fillStyle = alpha('#5B9CFF', 0.5);
       ctx.beginPath();
@@ -477,8 +483,16 @@ export const separation: SimDef = {
       // flask
       const boil = ease(t, 0.5, 2);
       flame(ctx, 200, 470, 30, t, 1);
-      circle(ctx, 200, 360, 80, alpha('#5B9CFF', 0.3), '#D5D8DE', 3);
-      line(ctx, [[200, 280], [200, 200], [300, 200]], '#D5D8DE', 8);
+      prop(ctx, 'burner', 150, 466, 100, 70);
+      // the lower part of the flask holds the mixture
+      ctx.fillStyle = alpha('#5B9CFF', 0.4);
+      ctx.beginPath();
+      ctx.arc(200, 360, 77, 0.05, Math.PI - 0.05);
+      ctx.fill();
+      if (!prop(ctx, 'wurtz', 115, 195, 190, 250)) {
+        circle(ctx, 200, 360, 80, alpha('#5B9CFF', 0.3), '#D5D8DE', 3);
+        line(ctx, [[200, 280], [200, 200], [300, 200]], '#D5D8DE', 8);
+      }
       f.hit(info('Колба Вюрца', 'Distilling flask', 'В ней кипит смесь. Термометр у отвода показывает температуру пара.', 'The mixture boils here; a thermometer at the side arm shows the vapour temperature.'), 200, 360, 80);
       for (let i = 0; i < 14; i++) {
         const s = (t * 0.8 + hash(i)) % 1;
@@ -488,13 +502,15 @@ export const separation: SimDef = {
       ctx.save();
       ctx.translate(300, 200);
       ctx.rotate(0.35);
-      rrect(ctx, 0, -26, 380, 52, 20);
+      rrect(ctx, 14, -24, 352, 48, 18);
       ctx.fillStyle = alpha('#3F6FE0', 0.25);
       ctx.fill();
-      ctx.strokeStyle = '#D5D8DE';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      line(ctx, [[0, 0], [380, 0]], '#D5D8DE', 6);
+      if (!prop(ctx, 'condenser', -5, -40, 390, 80)) {
+        ctx.strokeStyle = '#D5D8DE';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        line(ctx, [[0, 0], [380, 0]], '#D5D8DE', 6);
+      }
       // vapour then droplets travelling along
       for (let i = 0; i < 8; i++) {
         const s = (t * 0.25 + i / 8) % 1;
@@ -538,18 +554,20 @@ export const separation: SimDef = {
     f.hit(info('Сера', 'Sulfur', 'Жёлтый порошок, магнитом не притягивается.', 'A yellow powder that magnets ignore.'), 360, 430, 30);
     // horseshoe magnet
     const my = lerp(120, 170, lift);
-    ctx.lineWidth = 34;
-    ctx.strokeStyle = C.red;
-    ctx.beginPath();
-    ctx.arc(480, my, 50, Math.PI, 0);
-    ctx.stroke();
-    ctx.fillStyle = C.red;
-    ctx.fillRect(413, my, 34, 60);
-    ctx.fillStyle = C.blue;
-    ctx.fillRect(513, my, 34, 60);
-    ctx.fillStyle = '#B5B8C0';
-    ctx.fillRect(413, my + 60, 34, 14);
-    ctx.fillRect(513, my + 60, 34, 14);
+    if (!prop(ctx, 'horseshoe', 413, my - 67, 134, 142)) {
+      ctx.lineWidth = 34;
+      ctx.strokeStyle = C.red;
+      ctx.beginPath();
+      ctx.arc(480, my, 50, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = C.red;
+      ctx.fillRect(413, my, 34, 60);
+      ctx.fillStyle = C.blue;
+      ctx.fillRect(513, my, 34, 60);
+      ctx.fillStyle = '#B5B8C0';
+      ctx.fillRect(413, my + 60, 34, 14);
+      ctx.fillRect(513, my + 60, 34, 14);
+    }
     f.hit(info('Магнит', 'Magnet', 'Притягивает железо — так отделяют металлолом и очищают руду.', 'Attracts iron; used to sort scrap metal and clean ore.'), 480, my + 30, 50);
   },
 };

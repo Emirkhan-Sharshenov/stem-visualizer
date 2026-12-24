@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Hand, RotateCcw, Trash2 } from 'lucide-react';
 import { COLOR_OF, curvedArc, Element, flatEnds, imageOf, isSource, Item, LightColor, nAt, polygon, trace, Trace, Vec } from './optics';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 type T2 = { ru: string; en: string };
@@ -627,6 +629,7 @@ export const OpticsLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const im = obj && obj.kind === 'object' && opt && (opt.kind === 'lens' || opt.kind === 'curved') ? imageOf(obj, opt) : null;
   const evs = tr.events.filter((e) => e.source === focusSrc && e.kind !== 'lens').slice(0, 4);
 
+  useScreenDetail('lab', `Оптический стол: сцена «${preset.title.ru}». Предметы: ${items.map((i) => i.kind).join(', ')}.${im ? ` Изображение ${im.real ? 'действительное' : 'мнимое'}, увеличение ${Math.abs(im.m).toFixed(1)}.` : ''}${tr.events.some((e) => e.kind === 'tir') ? ' Есть полное внутреннее отражение.' : ''}`);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -787,6 +790,16 @@ export const OpticsLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           )}
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-optics"
+        list={[
+            goal('tir', ['Заставь луч полностью отразиться внутри стекла', 'Make a ray reflect totally inside glass'], ['Угол внутри стекла должен быть больше критического: около 42° для n = 1,5.', 'The angle inside the glass must exceed the critical one, about 42° for n = 1.5.'], tr.events.some((e) => e.kind === 'tir')),
+            goal('projector', ['Получи увеличенное действительное изображение', 'Get an enlarged real image'], ['Поставь предмет между F и 2F. Так работает проектор.', 'Put the object between F and 2F. A projector works this way.'], !!im?.real && Math.abs(im.m) > 1.05),
+            goal('loupe', ['Преврати линзу в лупу', 'Turn the lens into a magnifying glass'], ['Предмет должен быть ближе фокуса: изображение мнимое, прямое и увеличенное.', 'The object must be inside the focus: the image is virtual, upright and enlarged.'], !!im && !im.real && Math.abs(im.m) > 1.05),
+            goal('rainbow', ['Разложи белый свет в спектр', 'Split white light into a spectrum'], ['Направь белый луч на призму.', 'Send a white ray into a prism.'], items.some((i) => i.kind === 'prism' && i.n > 1.05) && items.some((i) => (i.kind === 'laser' || i.kind === 'beam' || i.kind === 'lamp') && i.color === 'white') && tr.events.some((e) => e.kind === 'refract')),
+        ]}
+      />
     </div>
   );
 };

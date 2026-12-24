@@ -1,6 +1,7 @@
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
 import { RotateCcw, Sprout } from 'lucide-react';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 
 interface MomentMendelProps {
@@ -95,6 +96,14 @@ export const MomentMendel: React.FC<MomentMendelProps> = ({ lang }) => {
 
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_mendel',
+        list: [
+          goal('hidden', ['Скрести так, чтобы белые цветки совсем не появились, хотя у одного родителя они есть', 'Cross so that no white flowers appear though one parent has them'], ['Родители AA и aa: все потомки Aa.', 'Parents AA and aa: every offspring is Aa.'], (mother === 'AA' && father === 'aa') || (mother === 'aa' && father === 'AA')),
+          goal('half', ['Подбери родителей, дающих белые и цветные поровну', 'Pick parents that give white and coloured equally'], ['Это анализирующее скрещивание Aa × aa.', 'This is the test cross Aa × aa.'], (mother === 'Aa' && father === 'aa') || (mother === 'aa' && father === 'Aa')),
+          goal('many', ['Вырасти большую грядку, не меньше 60 растений', 'Grow a large bed of at least 60 plants'], ['Чем больше растений, тем ближе доли к расчёту.', 'The more plants there are, the closer the shares come to theory.'], field.length >= 60),
+        ],
+      }}
       badge={ru ? '9–10 класс · Генетика' : 'Grades 9–10 · Genetics'}
       formula={ru ? 'Aa × Aa → 3 : 1' : 'Aa × Aa → 3 : 1'}
       title={ru ? 'Законы Менделя: почему белый цветок возвращается через поколение' : "Mendel's laws: why the white flower comes back a generation later"}

@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -249,6 +250,14 @@ export const MomentCollision: React.FC<MomentCollisionProps> = ({ lang }) => {
   );
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_collision',
+        list: [
+          goal('stick', ['Сделай так, чтобы тележки слиплись', 'Make the carts stick together'], ['При e = 0 удар неупругий: дальше тележки едут вместе.', 'At e = 0 the impact is inelastic and the carts move on together.'], e === 0),
+          goal('swap', ['Передай всю скорость неподвижной тележке', 'Hand all the speed to a cart at rest'], ['Равные массы, упругий удар, правая тележка стоит. Так бьют бильярдные шары.', 'Equal masses, an elastic impact, the right cart at rest. Billiard balls do this.'], m1 === m2 && v2 === 0 && v1 > 0 && e === 1),
+          goal('zero', ['Столкни тележки так, чтобы общий импульс был равен нулю', 'Collide the carts with zero total momentum'], ['Нужно m₁v₁ = −m₂v₂.', 'You need m₁v₁ = −m₂v₂.'], v1 !== 0 && Math.abs(m1 * v1 + m2 * v2) < 1e-6),
+        ],
+      }}
       badge={ru ? '9–10 класс · Физика' : 'Grades 9–10 · Physics'}
       formula="m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′"
       title={ru ? 'Соударение тележек: импульс сохраняется всегда' : 'Colliding carts: momentum is always conserved'}

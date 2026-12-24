@@ -5,6 +5,7 @@ import { Power, RotateCcw } from 'lucide-react';
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 /* A galvanic cell from any two metals: the more active one dissolves, electrons run through the wire, the voltage follows Nernst. */
 
@@ -229,6 +230,17 @@ export const GalvanicLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           <p className="text-xs">{L('Замкни цепь и подожди: концентрации меняются, напряжение падает — так «садится» батарейка.', 'Close the circuit and wait: concentrations change and the voltage drops, that is how a battery runs down.')}</p>
         </div>
       </aside>
+      <Missions
+        lang={lang}
+        lab="sandbox-galvanic"
+        className="lg:col-span-2"
+        list={[
+            goal('run', ['Запусти ток в элементе', 'Start the current in the cell'], ['Замкни цепь: электроны пойдут от более активного металла.', 'Close the circuit: electrons leave the more active metal.'], flowOn),
+            goal('strong', ['Собери элемент с ЭДС больше 3 В', 'Build a cell with an EMF above 3 V'], ['Возьми металлы с разных концов ряда активности.', 'Take metals from opposite ends of the activity series.'], emf > 3),
+            goal('conc', ['Получи ток от двух одинаковых металлов', 'Get a voltage from two pieces of the same metal'], ['Нужны разные концентрации ионов: это концентрационный элемент.', 'You need different ion concentrations: it is a concentration cell.'], left.sym === right.sym && emf > 0.02),
+            goal('protect', ['Защити железо от растворения', 'Keep iron from dissolving'], ['Соедини его с более активным металлом: тогда растворяется он. Так цинк защищает кузов машины.', 'Join it to a more active metal, which dissolves instead. Zinc protects car bodies this way.'], closed && cathode.sym === 'Fe' && emf > 0.02),
+        ]}
+      />
     </div>
   );
 };

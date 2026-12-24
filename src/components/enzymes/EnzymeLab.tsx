@@ -5,6 +5,7 @@ import { ClipboardList, FlaskConical, RotateCcw, Thermometer } from 'lucide-reac
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 /* Enzymes at work: activity against temperature, pH and the amount of substrate; overheating destroys the enzyme for good. */
 
@@ -296,6 +297,17 @@ export const EnzymeLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           <p className="text-xs">{L('Чем больше субстрата, тем быстрее реакция — но только до насыщения: все «замки» фермента заняты. Опыт: найди оптимум каждого фермента и запиши замеры.', 'More substrate speeds the reaction up only until saturation, when every enzyme is busy. Try finding each optimum and record it.')}</p>
         </div>
       </aside>
+      <Missions
+        lang={lang}
+        lab="sandbox-enzymes"
+        className="lg:col-span-2"
+        list={[
+            goal('stomach', ['Создай для пепсина условия желудка', 'Give pepsin the conditions of the stomach'], ['Там 37 °C и pH около 2.', 'It is 37 °C there and the pH is about 2.'], enz.id === 'pepsin' && Math.abs(T - 37) <= 2 && Math.abs(pH - 2) <= 0.4 && !dead),
+            goal('cook', ['Свари фермент', 'Cook the enzyme'], ['Нагрей и подожди: белок теряет форму навсегда.', 'Heat it and wait: the protein loses its shape for good.'], dead),
+            goal('full', ['Насыть фермент субстратом при лучшей температуре', 'Saturate the enzyme at its best temperature'], ['Все активные центры заняты, и скорость больше не растёт.', 'All the active sites are busy and the rate stops rising.'], S >= 18 && Math.abs(T - enz.tOpt) <= 2 && !dead),
+            goal('log', ['Запиши в журнал 5 опытов', 'Log 5 experiments'], ['Меняй только один фактор и сравнивай скорость.', 'Change one factor and compare the rate.'], log.length >= 5),
+        ]}
+      />
     </div>
   );
 };

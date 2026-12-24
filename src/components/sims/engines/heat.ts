@@ -1,4 +1,5 @@
 import { alpha, arrow, ball, C, chart, circle, clamp, backdrop, ease, hash, info, lerp, line, mixColor, rrect, seg, SimDef, tag, TAU, text, tx, wave, wobble } from '../kit';
+import { prop, propAt } from '../props';
 
 /* ---------- shared bits ---------- */
 
@@ -268,12 +269,14 @@ export const heatTransfer: SimDef = {
       { y: 370, color: '#D9DCE1', stroke: '#FFFFFF', a: 0.3, name: info('Блестящий сосуд', 'Shiny can', 'Светлая блестящая поверхность отражает большую часть излучения — нагревается слабее.', 'A light, shiny surface reflects most of the radiation and heats up less.') },
     ].forEach((c) => {
       const hk = heat(c.a);
-      rrect(ctx, 690, c.y - 50, 90, 100, 10);
-      ctx.fillStyle = c.color;
-      ctx.fill();
-      ctx.strokeStyle = c.stroke;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      if (!prop(ctx, c.a < 1 ? 'can_shiny' : 'can_dark', 690, c.y - 50, 90, 100)) {
+        rrect(ctx, 690, c.y - 50, 90, 100, 10);
+        ctx.fillStyle = c.color;
+        ctx.fill();
+        ctx.strokeStyle = c.stroke;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       f.hitRect(c.name, 690, c.y - 50, 90, 100);
       if (c.a < 1 && t > 3) {
         // reflected rays
@@ -333,15 +336,17 @@ export const heatBalance: SimDef = {
     const cx = 250;
     const top = 200;
     const level = top + 110 - p.mw * 70;
-    rrect(ctx, cx - 130, top, 260, 260, 16);
-    ctx.fillStyle = '#1D2025';
-    ctx.fill();
-    ctx.strokeStyle = '#4A4D55';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    rrect(ctx, cx - 112, top + 14, 224, 232, 12);
-    ctx.fillStyle = '#16181C';
-    ctx.fill();
+    if (!prop(ctx, 'calorimeter', cx - 130, top, 260, 260)) {
+      rrect(ctx, cx - 130, top, 260, 260, 16);
+      ctx.fillStyle = '#1D2025';
+      ctx.fill();
+      ctx.strokeStyle = '#4A4D55';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      rrect(ctx, cx - 112, top + 14, 224, 232, 12);
+      ctx.fillStyle = '#16181C';
+      ctx.fill();
+    }
     ctx.fillStyle = mixColor('#1B4F8A', '#B5552B', clamp((s.Tw - 20) / 80));
     ctx.globalAlpha = 0.7;
     ctx.fillRect(cx - 112, level, 224, top + 246 - level);
@@ -353,8 +358,9 @@ export const heatBalance: SimDef = {
     const by = lerp(90, level + 50, drop);
     line(ctx, [[cx, 30], [cx, by - 28]], '#8C8F98', 1.5);
     const bk = clamp((s.Tm - 20) / 280);
+    const slug = prop(ctx, 'slug', cx - 36, by - 28, 72, 56);
     rrect(ctx, cx - 36, by - 28, 72, 56, 6);
-    ctx.fillStyle = mixColor('#6B6F78', '#E5484D', bk);
+    ctx.fillStyle = slug ? alpha('#FF4A1C', bk * 0.62) : mixColor('#6B6F78', '#E5484D', bk);
     ctx.fill();
     if (bk > 0.15) {
       ctx.shadowColor = C.red;

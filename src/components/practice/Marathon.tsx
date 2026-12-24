@@ -6,6 +6,7 @@ import { progress, useProgress, XP } from '../../lib/progress';
 import { Formula } from '../Formula';
 import { questionDetail, useScreenDetail } from '../../lib/pageContext';
 import { gradeName } from '../../data/curriculum/index';
+import { SolveDesk, SolveHelpers, useSolveHelp } from './SolveDesk';
 
 type Lang = 'ru' | 'en';
 const LIVES = 3;
@@ -35,6 +36,8 @@ export const Marathon: React.FC<{ lang: Lang; subject: string; onBack: () => voi
   const gen = pool[seed % pool.length];
   const q = useMemo(() => problemQuestion(gen, seed), [gen, seed]);
   useScreenDetail('question-marathon', over ? null : `Марафон задач (на время, ${lives} жизни, счёт ${score}).\n${questionDetail(q, answer)}`);
+
+  const help = useSolveHelp(q);
 
   useEffect(() => {
     if (answer !== null || over) return;
@@ -102,7 +105,7 @@ export const Marathon: React.FC<{ lang: Lang; subject: string; onBack: () => voi
   }
 
   return (
-    <div className="flex flex-col gap-4 max-w-3xl">
+    <SolveDesk lang={lang} q={q} solved={answer !== null} gen={gen}>
       <Button variant="ghost" className="self-start text-sm" onPress={() => onBack()}>
         <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
         {L('Выйти из марафона', 'Leave the marathon')}
@@ -131,6 +134,7 @@ export const Marathon: React.FC<{ lang: Lang; subject: string; onBack: () => voi
           {gen.title[lang]} · {gradeName(gen.grade, lang)} · {L('уровень', 'level')} {level + 1}
         </span>
         <p className="font-serif text-xl leading-snug text-ink">{q.prompt[lang]}</p>
+        <SolveHelpers lang={lang} help={help} answered={answer !== null} calcOnly />
         <div className="grid sm:grid-cols-2 gap-2">
           {q.options.map((o, k) => {
             const state = answer === null ? 'idle' : k === q.correct ? 'right' : k === answer ? 'wrong' : 'dim';
@@ -160,6 +164,6 @@ export const Marathon: React.FC<{ lang: Lang; subject: string; onBack: () => voi
           </>
         )}
       </div>
-    </div>
+    </SolveDesk>
   );
 };

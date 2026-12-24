@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -338,6 +339,14 @@ export const MomentCircuit: React.FC<MomentCircuitProps> = ({ lang }) => {
   const L = lang === 'ru';
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_circuit',
+        list: [
+          goal('three', ['Получи ток 3 А при напряжении не меньше 24 В', 'Get 3 A with at least 24 V'], ['I = U/R: раздели напряжение на нужный ток.', 'I = U/R: divide the voltage by the current you want.'], switchClosed && voltage >= 24 && voltage === 3 * resistance),
+          goal('short', ['Сделай ток опасно большим, больше 20 А', 'Make the current dangerously large, over 20 A'], ['Малое сопротивление и большое напряжение. Так выглядит короткое замыкание.', 'Low resistance and high voltage. This is what a short circuit looks like.'], switchClosed && voltage / resistance > 20),
+          goal('off', ['Останови ток, не меняя батарею и резистор', 'Stop the current without touching battery or resistor'], ['Разомкни ключ: ток идёт только по замкнутой цепи.', 'Open the switch: current needs a closed loop.'], !switchClosed),
+        ],
+      }}
       badge={L ? '8 класс · Физика' : 'Grade 8 · Physics'}
       formula="I = U / R"
       title={L ? 'Электрическая цепь: электроны, сопротивление и тепло' : 'An electric circuit: electrons, resistance and heat'}

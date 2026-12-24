@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -170,6 +171,13 @@ export const MomentNormalDistribution: React.FC<MomentNormalDistributionProps> =
   const f = (x: number) => (ru ? x.toFixed(2).replace('.', ',') : x.toFixed(2));
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_gauss',
+        list: [
+          goal('many', ['Набери больше 500 шариков', 'Collect more than 500 balls'], ['Чем больше опытов, тем ровнее колокол. Увеличь скорость падения.', 'The more trials, the smoother the bell. Raise the falling rate.'], shown.n > 500),
+          goal('skew', ['Сдвинь вершину колокола вправо', 'Move the bell’s peak to the right'], ['Среднее равно np: подними вероятность отскока вправо.', 'The mean is np: raise the chance of going right.'], p >= 0.65),
+        ],
+      }}
       badge={ru ? '9–11 класс · Биология · Математика' : 'Grades 9–11 · Biology · Maths'}
       formula="σ = √(n·p·(1 − p))"
       title={ru ? 'Нормальное распределение: много мелких случайностей дают колокол' : 'The normal distribution: many small chances make a bell'}

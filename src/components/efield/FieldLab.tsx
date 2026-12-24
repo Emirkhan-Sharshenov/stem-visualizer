@@ -7,6 +7,7 @@ import { Charge, coulomb, fieldAt, fieldLines, H, preset, PresetId, W } from './
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 type Lang = 'ru' | 'en';
 type Tool = 'move' | 'plus' | 'minus' | 'probe' | 'erase';
@@ -398,7 +399,7 @@ export const FieldLab: React.FC<{ lang: Lang }> = ({ lang }) => {
                 ['vectors', L('Векторы E', 'E vectors')],
               ] as const
             ).map(([k, label]) => (
-              <Check checked={show[k]} onChange={(v) => setShow({ ...show, [k]: v })}>{label}</Check>
+              <Check key={k} checked={show[k]} onChange={(v) => setShow({ ...show, [k]: v })}>{label}</Check>
             ))}
           </div>
         </div>
@@ -461,6 +462,15 @@ export const FieldLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-efield"
+        list={[
+            goal('like', ['Поставь рядом два заряда одного знака', 'Place two charges of the same sign side by side'], ['Силовые линии расходятся и не соединяют такие заряды.', 'Field lines spread apart and never join such charges.'], charges.length === 2 && charges[0].q * charges[1].q > 0),
+            goal('zero', ['Найди между ними точку, где поле равно нулю', 'Find the point between them where the field vanishes'], ['Наведи курсор на середину между одинаковыми зарядами: их поля гасят друг друга.', 'Hover over the middle between equal charges: their fields cancel.'], !!f && !!hover && charges.length > 1 && charges.every((c) => c.q * charges[0].q > 0) && Math.hypot(f.ex, f.ey) < 0.12 * charges.reduce((s, c) => { const one = fieldAt([c], hover.x, hover.y); return s + Math.hypot(one.ex, one.ey); }, 0)),
+            goal('neutral', ['Собери из четырёх или более зарядов нейтральную систему', 'Build a neutral system of four or more charges'], ['Сумма зарядов должна быть равна нулю. Издалека такое поле почти незаметно.', 'The charges must add up to zero. From afar such a field is barely noticeable.'], charges.length >= 4 && Math.abs(charges.reduce((s, c) => s + c.q, 0)) < 1e-9),
+        ]}
+      />
     </div>
   );
 };

@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -252,6 +253,13 @@ export const MomentElectrolysis: React.FC<MomentElectrolysisProps> = ({ lang }) 
   const ru = lang === 'ru';
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_electrolysis',
+        list: [
+          goal('fast', ['Осаждай медь как можно быстрее', 'Deposit copper as fast as you can'], ['Масса меди пропорциональна заряду: m = kIt.', 'The mass of copper is proportional to the charge: m = kIt.'], voltage >= 12),
+          goal('none', ['Найди напряжение, при котором ток ещё не идёт', 'Find a voltage at which no current flows yet'], ['Слабое напряжение не может начать реакцию на электродах. Снижай его понемногу.', 'A weak voltage cannot start the reaction at the electrodes. Lower it little by little.'], voltage > 0 && shown.t > 0 && shown.I < 0.01),
+        ],
+      }}
       badge={ru ? 'Химия · Физика' : 'Chemistry · Physics'}
       formula="m = I·t·M / (z·F)"
       title={ru ? 'Электролиз раствора CuCl₂: ток выделяет медь и хлор' : 'Electrolysis of CuCl₂ solution: current frees copper and chlorine'}

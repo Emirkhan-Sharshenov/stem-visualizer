@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -253,6 +254,14 @@ export const MomentTrigCircle: React.FC<MomentTrigCircleProps> = ({ lang }) => {
   const th = (shown * Math.PI) / 180;
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_trig_circle',
+        list: [
+          goal('half', ['Найди угол, синус которого равен 1/2', 'Find an angle whose sine is 1/2'], ['Таких углов на круге два: 30° и 150°.', 'There are two on the circle: 30° and 150°.'], !spin && (deg === 30 || deg === 150)),
+          goal('minus', ['Найди угол, у которого синус и косинус равны и отрицательны', 'Find an angle whose sine and cosine are equal and negative'], ['Третья четверть, 225°.', 'The third quadrant, 225°.'], !spin && deg === 225),
+          goal('top', ['Поставь точку туда, где косинус равен нулю, а синус — минус единице', 'Put the point where the cosine is 0 and the sine is −1'], ['Самый низ круга, 270°.', 'The very bottom of the circle, 270°.'], !spin && deg === 270),
+        ],
+      }}
       badge={ru ? '9–10 класс · Алгебра' : 'Grades 9–10 · Algebra'}
       formula="sin²θ + cos²θ = 1"
       title={ru ? 'Единичная окружность: синус и косинус — это тени точки' : 'The unit circle: sine and cosine are the shadows of a point'}

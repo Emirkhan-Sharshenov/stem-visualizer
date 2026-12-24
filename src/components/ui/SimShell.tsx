@@ -1,4 +1,9 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import { Button } from '@heroui/react';
+import { Camera, Maximize2 } from 'lucide-react';
+import { Journal } from '../lab/Journal';
+import { Mission, Missions } from '../lab/Missions';
+import { saveSnapshot, toggleFullscreen } from '../lab/stageTools';
 
 export interface Readout {
   label: string;
@@ -33,7 +38,15 @@ export const SimShell: React.FC<{
   controls?: Control[];
   /** a short note under the controls: the one idea the model shows */
   insight?: { title: string; text: string };
-}> = ({ badge, formula, title, subtitle, actions, readouts, children, overlay, controls, insight }) => (
+  /** goals the learner reaches with the controls; `lab` is the catalogue key */
+  missions?: { lab: string; list: Mission[] };
+}> = ({ badge, formula, title, subtitle, actions, readouts, children, overlay, controls, insight, missions }) => {
+  const stage = useRef<HTMLDivElement>(null);
+  // Kyrgyz is laid over the Russian interface, so anything but English is Russian here
+  const lang = document.documentElement.lang === 'en' ? 'en' : 'ru';
+  const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
+  const measured = !!readouts?.length;
+  return (
   <section className="w-full rounded-3xl bg-surface border border-line overflow-hidden">
     <header className="px-5 sm:px-6 pt-5 pb-4 flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 flex flex-col gap-1.5">
@@ -44,7 +57,15 @@ export const SimShell: React.FC<{
         <h3 className="font-serif font-bold text-[19px] sm:text-[21px] leading-snug tracking-[-0.02em] text-ink">{title}</h3>
         {subtitle && <p className="text-sm text-ink-2">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <div className="flex flex-wrap gap-2">
+        {actions}
+        <Button size="sm" variant="ghost" isIconOnly aria-label={L('Сохранить снимок', 'Save a picture')} onPress={() => saveSnapshot(stage.current?.querySelector('canvas'), title, title)}>
+          <Camera className="w-4 h-4" strokeWidth={1.75} />
+        </Button>
+        <Button size="sm" variant="ghost" isIconOnly aria-label={L('Во весь экран', 'Full screen')} onPress={() => toggleFullscreen(stage.current)}>
+          <Maximize2 className="w-4 h-4" strokeWidth={1.75} />
+        </Button>
+      </div>
     </header>
 
     {readouts && readouts.length > 0 && (
@@ -60,7 +81,7 @@ export const SimShell: React.FC<{
       </div>
     )}
 
-    <div className="lab-stage relative mx-3 sm:mx-4 rounded-2xl overflow-hidden bg-[#0A0C14]">
+    <div ref={stage} className="lab-stage sim-stage relative mx-3 sm:mx-4 rounded-2xl overflow-hidden bg-[#0A0C14]">
       {children}
       {overlay}
     </div>
@@ -89,5 +110,18 @@ export const SimShell: React.FC<{
       </div>
     )}
     {!insight && !controls?.length && <div className="h-4" />}
+    {(missions || measured) && (
+      <div className="px-3 sm:px-4 pb-4 grid gap-3">
+        {missions && <Missions lang={lang} lab={missions.lab} list={missions.list} />}
+        {measured && (
+          <Journal
+            lang={lang}
+            name={title}
+            read={() => [...(controls ?? []).filter((x) => x.value).map((x) => ({ label: x.label, value: x.value })), ...(readouts ?? []).map((x) => ({ label: x.label, value: x.value }))]}
+          />
+        )}
+      </div>
+    )}
   </section>
-);
+  );
+};

@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -229,6 +230,21 @@ export const MomentKinematics: React.FC<MomentKinematicsProps> = ({ lang, mode: 
   );
   return (
     <SimShell
+      missions={{
+        lab: mode === 'accel' ? 'c:moment_kinematics_accel' : mode === 'frames' ? 'c:moment_kinematics_frames' : 'c:moment_kinematics',
+        list:
+          mode === 'accel'
+            ? [
+                goal('brake', ['Заставь машину остановиться и поехать назад', 'Make the car stop and go backwards'], ['Начальная скорость вперёд, ускорение назад.', 'A forward start and a backward acceleration.'], v1 > 0 && acc < 0 && shown.v < 0),
+                goal('g', ['Получи ускорение 3 м/с² с места', 'Accelerate at 3 m/s² from rest'], ['Так разгоняется быстрая легковая машина.', 'A quick family car accelerates like this.'], v1 === 0 && acc >= 2.9),
+              ]
+            : mode === 'frames'
+              ? [
+                  goal('ride', ['Посмотри на дорогу из машины A', 'Watch the road from car A'], ['Из неё машина B движется со скоростью v₂ − v₁.', 'From there car B moves at v₂ − v₁.'], rideA),
+                  goal('still', ['Сделай так, чтобы из машины A машина B казалась неподвижной', 'Make car B look still from car A'], ['Скорости должны совпасть.', 'The speeds have to match.'], v1 === v2),
+                ]
+              : [goal('fast', ['Увеличь наклон графика пути', 'Make the distance graph steeper'], ['Чем больше скорость, тем круче прямая.', 'The greater the speed, the steeper the line.'], v1 >= 10)],
+      }}
       badge={ru ? '7–10 класс · Физика' : 'Grades 7–10 · Physics'}
       formula={mode === 'accel' ? 'x = v₀t + at²/2' : mode === 'frames' ? 'v₂′ = v₂ − v₁' : 'x = x₀ + vt'}
       title={ru ? 'Кинематика: путь, скорость и графики движения' : 'Kinematics: distance, speed and motion graphs'}

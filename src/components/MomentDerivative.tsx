@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -196,6 +197,13 @@ export const MomentDerivative: React.FC<MomentDerivativeProps> = ({ lang }) => {
   const ru = lang === 'ru';
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_derivative',
+        list: [
+          goal('limit', ['Сожми h так, чтобы секущая почти слилась с касательной', 'Shrink h until the secant nearly merges with the tangent'], ['Производная — предел наклона секущей при h → 0.', 'The derivative is the limit of the secant’s slope as h → 0.'], h <= 0.06),
+          goal('flat', ['Останови точку там, где производная равна нулю', 'Stop the point where the derivative is zero'], ['Касательная горизонтальна в вершинах и впадинах. Выключи автоход и двигай точку.', 'The tangent is level at peaks and troughs. Turn off auto and move the point.'], !auto && Math.abs(shown.slope) < 0.06),
+        ],
+      }}
       badge={ru ? '10–11 класс · Алгебра' : 'Grades 10–11 · Algebra'}
       formula="f′(x) = lim (f(x+h) − f(x)) / h"
       title={ru ? 'Производная — это наклон касательной' : 'The derivative is the slope of the tangent'}

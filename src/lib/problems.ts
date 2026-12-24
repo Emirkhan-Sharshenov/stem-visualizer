@@ -20,6 +20,13 @@ interface Problem {
   wrong: (number | string)[];
   digits?: number;
   solution: T2;
+  /** the numbers of the task for the animated scene drawn next to it (components/practice/problemScenes) */
+  scene?: ProblemScene;
+}
+
+export interface ProblemScene {
+  id: string;
+  n: Record<string, number>;
 }
 
 export interface ProblemGen {
@@ -94,7 +101,7 @@ export const PROBLEMS: ProblemGen[] = [
       const v = int(r, 4, 18) * 5;
       const tt = int(r, 2, 6);
       const s = v * tt;
-      return { prompt: t(`Автобус проехал ${s} км за ${tt} ч. Найди его скорость.`, `A bus covers ${s} km in ${tt} h. Find its speed.`), answer: v, unit: U.kmh, wrong: [s * tt, round(tt / s, 3), v * 2], solution: t(`v = s / t = ${s} / ${tt} = ${v} км/ч`, `v = s / t = ${s} / ${tt} = ${v} km/h`) };
+      return { scene: { id: 'drive', n: { s, h: tt, bus: 1 } }, prompt: t(`Автобус проехал ${s} км за ${tt} ч. Найди его скорость.`, `A bus covers ${s} km in ${tt} h. Find its speed.`), answer: v, unit: U.kmh, wrong: [s * tt, round(tt / s, 3), v * 2], solution: t(`v = s / t = ${s} / ${tt} = ${v} км/ч`, `v = s / t = ${s} / ${tt} = ${v} km/h`) };
     },
   },
   {
@@ -103,7 +110,7 @@ export const PROBLEMS: ProblemGen[] = [
       const v = int(r, 3, 12) * 10;
       const min = pick(r, [15, 30, 45, 90, 120]);
       const s = (v * min) / 60;
-      return { prompt: t(`Велосипедист едет со скоростью ${v} км/ч. Какой путь он проедет за ${min} мин?`, `A cyclist rides at ${v} km/h. How far does he go in ${min} min?`), answer: s, unit: U.km, wrong: [v * min, round(v / min, 2), s * 2], solution: t(`${min} мин = ${n(min / 60)} ч; s = v·t = ${v}·${n(min / 60)} = ${n(s)} км`, `${min} min = ${min / 60} h; s = v·t = ${s} km`) };
+      return { scene: { id: 'drive', n: { v, h: min / 60, bus: 0 } }, prompt: t(`Велосипедист едет со скоростью ${v} км/ч. Какой путь он проедет за ${min} мин?`, `A cyclist rides at ${v} km/h. How far does he go in ${min} min?`), answer: s, unit: U.km, wrong: [v * min, round(v / min, 2), s * 2], solution: t(`${min} мин = ${n(min / 60)} ч; s = v·t = ${v}·${n(min / 60)} = ${n(s)} км`, `${min} min = ${min / 60} h; s = v·t = ${s} km`) };
     },
   },
   {
@@ -112,14 +119,14 @@ export const PROBLEMS: ProblemGen[] = [
       const mat = pick(r, [{ rho: 2.7, ru: 'алюминия', en: 'aluminium' }, { rho: 7.8, ru: 'железа', en: 'iron' }, { rho: 8.9, ru: 'меди', en: 'copper' }, { rho: 11.3, ru: 'свинца', en: 'lead' }, { rho: 0.9, ru: 'льда', en: 'ice' }]);
       const V = int(r, 2, 20) * 10;
       const m = round(mat.rho * V, 1);
-      return { prompt: t(`Брусок ${mat.ru} объёмом ${V} см³ имеет массу ${n(m)} г. Найди плотность.`, `A block of ${mat.en} of ${V} cm³ has a mass of ${m} g. Find the density.`), answer: mat.rho, unit: U.gcm3, wrong: [round(V / m, 3), round(m * V, 0), round(mat.rho * 10, 1)], digits: 2, solution: t(`ρ = m / V = ${n(m)} / ${V} = ${n(mat.rho)} г/см³`, `ρ = m / V = ${m} / ${V} = ${mat.rho} g/cm³`) };
+      return { scene: { id: 'density', n: { rho: mat.rho, V, m } }, prompt: t(`Брусок ${mat.ru} объёмом ${V} см³ имеет массу ${n(m)} г. Найди плотность.`, `A block of ${mat.en} of ${V} cm³ has a mass of ${m} g. Find the density.`), answer: mat.rho, unit: U.gcm3, wrong: [round(V / m, 3), round(m * V, 0), round(mat.rho * 10, 1)], digits: 2, solution: t(`ρ = m / V = ${n(m)} / ${V} = ${n(mat.rho)} г/см³`, `ρ = m / V = ${m} / ${V} = ${mat.rho} g/cm³`) };
     },
   },
   {
     id: 'gravity', subject: 'physics', grade: 7, topics: ['p7-gravity', 'p7-force'], title: t('Сила тяжести', 'Weight force'),
     make: (r) => {
       const m = int(r, 2, 90);
-      return { prompt: t(`Найди силу тяжести, действующую на тело массой ${m} кг (g = 10 Н/кг).`, `Find the gravity force on a ${m} kg body (g = 10 N/kg).`), answer: m * 10, unit: U.N, wrong: [m, m / 10, m * 100], solution: t(`F = m·g = ${m}·10 = ${m * 10} Н`, `F = m·g = ${m}·10 = ${m * 10} N`) };
+      return { scene: { id: 'gravity', n: { m } }, prompt: t(`Найди силу тяжести, действующую на тело массой ${m} кг (g = 10 Н/кг).`, `Find the gravity force on a ${m} kg body (g = 10 N/kg).`), answer: m * 10, unit: U.N, wrong: [m, m / 10, m * 100], solution: t(`F = m·g = ${m}·10 = ${m * 10} Н`, `F = m·g = ${m}·10 = ${m * 10} N`) };
     },
   },
   {
@@ -128,7 +135,7 @@ export const PROBLEMS: ProblemGen[] = [
       const k = int(r, 2, 20) * 10;
       const x = int(r, 2, 15);
       const F = (k * x) / 100;
-      return { prompt: t(`Пружину жёсткостью ${k} Н/м растянули на ${x} см. Какова сила упругости?`, `A spring with k = ${k} N/m is stretched by ${x} cm. Find the elastic force.`), answer: F, unit: U.N, wrong: [k * x, round(k / x, 2), F * 10], solution: t(`${x} см = ${n(x / 100)} м; F = k·x = ${k}·${n(x / 100)} = ${n(F)} Н`, `${x} cm = ${x / 100} m; F = kx = ${F} N`) };
+      return { scene: { id: 'spring', n: { k, x } }, prompt: t(`Пружину жёсткостью ${k} Н/м растянули на ${x} см. Какова сила упругости?`, `A spring with k = ${k} N/m is stretched by ${x} cm. Find the elastic force.`), answer: F, unit: U.N, wrong: [k * x, round(k / x, 2), F * 10], solution: t(`${x} см = ${n(x / 100)} м; F = k·x = ${k}·${n(x / 100)} = ${n(F)} Н`, `${x} cm = ${x / 100} m; F = kx = ${F} N`) };
     },
   },
   {
@@ -137,7 +144,7 @@ export const PROBLEMS: ProblemGen[] = [
       const F = int(r, 10, 80) * 10;
       const S = pick(r, [20, 25, 40, 50, 80, 100, 200]);
       const p = (F / S) * 10000;
-      return { prompt: t(`Ящик весом ${F} Н стоит на площади ${S} см². Какое давление он оказывает?`, `A box weighing ${F} N rests on ${S} cm². What pressure does it exert?`), answer: p, unit: U.Pa, wrong: [F / S, F * S, p / 100], solution: t(`${S} см² = ${n(S / 10000)} м²; p = F / S = ${F} / ${n(S / 10000)} = ${n(p)} Па`, `${S} cm² = ${S / 10000} m²; p = F/S = ${p} Pa`) };
+      return { scene: { id: 'press', n: { F, S } }, prompt: t(`Ящик весом ${F} Н стоит на площади ${S} см². Какое давление он оказывает?`, `A box weighing ${F} N rests on ${S} cm². What pressure does it exert?`), answer: p, unit: U.Pa, wrong: [F / S, F * S, p / 100], solution: t(`${S} см² = ${n(S / 10000)} м²; p = F / S = ${F} / ${n(S / 10000)} = ${n(p)} Па`, `${S} cm² = ${S / 10000} m²; p = F/S = ${p} Pa`) };
     },
   },
   {
@@ -145,7 +152,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const h = int(r, 2, 40);
       const p = 1000 * 10 * h;
-      return { prompt: t(`Найди давление воды на глубине ${h} м (ρ = 1000 кг/м³, g = 10 Н/кг).`, `Find the water pressure at ${h} m depth (ρ = 1000 kg/m³, g = 10 N/kg).`), answer: p / 1000, unit: U.kPa, wrong: [p, h * 10, (p / 1000) * 10], solution: t(`p = ρgh = 1000·10·${h} = ${p} Па = ${p / 1000} кПа`, `p = ρgh = ${p} Pa = ${p / 1000} kPa`) };
+      return { scene: { id: 'depth', n: { h } }, prompt: t(`Найди давление воды на глубине ${h} м (ρ = 1000 кг/м³, g = 10 Н/кг).`, `Find the water pressure at ${h} m depth (ρ = 1000 kg/m³, g = 10 N/kg).`), answer: p / 1000, unit: U.kPa, wrong: [p, h * 10, (p / 1000) * 10], solution: t(`p = ρgh = 1000·10·${h} = ${p} Па = ${p / 1000} кПа`, `p = ρgh = ${p} Pa = ${p / 1000} kPa`) };
     },
   },
   {
@@ -153,7 +160,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const V = int(r, 1, 40) * 50;
       const F = (1000 * 10 * V) / 1e6;
-      return { prompt: t(`Тело объёмом ${V} см³ полностью погрузили в воду. Найди архимедову силу (g = 10 Н/кг).`, `A ${V} cm³ body is fully under water. Find the buoyant force (g = 10 N/kg).`), answer: F, unit: U.N, wrong: [V * 10, F * 1000, F / 10], solution: t(`${V} см³ = ${n(V / 1e6)} м³; F = ρgV = 1000·10·${n(V / 1e6)} = ${n(F)} Н`, `F = ρgV = ${F} N`) };
+      return { scene: { id: 'buoy', n: { V } }, prompt: t(`Тело объёмом ${V} см³ полностью погрузили в воду. Найди архимедову силу (g = 10 Н/кг).`, `A ${V} cm³ body is fully under water. Find the buoyant force (g = 10 N/kg).`), answer: F, unit: U.N, wrong: [V * 10, F * 1000, F / 10], solution: t(`${V} см³ = ${n(V / 1e6)} м³; F = ρgV = 1000·10·${n(V / 1e6)} = ${n(F)} Н`, `F = ρgV = ${F} N`) };
     },
   },
   {
@@ -161,7 +168,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const F = int(r, 5, 60) * 10;
       const s = int(r, 2, 30);
-      return { prompt: t(`Тележку тянут с силой ${F} Н на расстояние ${s} м. Какая совершена работа?`, `A cart is pulled with ${F} N over ${s} m. How much work is done?`), answer: (F * s) / 1000, unit: U.kJ, wrong: [F * s, round(F / s, 2), (F * s) / 100], solution: t(`A = F·s = ${F}·${s} = ${F * s} Дж = ${n((F * s) / 1000)} кДж`, `A = Fs = ${F * s} J`) };
+      return { scene: { id: 'pull', n: { F, s } }, prompt: t(`Тележку тянут с силой ${F} Н на расстояние ${s} м. Какая совершена работа?`, `A cart is pulled with ${F} N over ${s} m. How much work is done?`), answer: (F * s) / 1000, unit: U.kJ, wrong: [F * s, round(F / s, 2), (F * s) / 100], solution: t(`A = F·s = ${F}·${s} = ${F * s} Дж = ${n((F * s) / 1000)} кДж`, `A = Fs = ${F * s} J`) };
     },
   },
   {
@@ -170,7 +177,7 @@ export const PROBLEMS: ProblemGen[] = [
       const N = int(r, 5, 60) * 10;
       const tt = int(r, 5, 30);
       const A = N * tt;
-      return { prompt: t(`Подъёмник совершил работу ${A} Дж за ${tt} с. Найди его мощность.`, `A lift does ${A} J of work in ${tt} s. Find its power.`), answer: N, unit: U.W, wrong: [A * tt, round(tt / A, 4), N * 2], solution: t(`N = A / t = ${A} / ${tt} = ${N} Вт`, `N = A/t = ${N} W`) };
+      return { scene: { id: 'crane', n: { A, s: tt } }, prompt: t(`Подъёмник совершил работу ${A} Дж за ${tt} с. Найди его мощность.`, `A lift does ${A} J of work in ${tt} s. Find its power.`), answer: N, unit: U.W, wrong: [A * tt, round(tt / A, 4), N * 2], solution: t(`N = A / t = ${A} / ${tt} = ${N} Вт`, `N = A/t = ${N} W`) };
     },
   },
   {
@@ -180,7 +187,7 @@ export const PROBLEMS: ProblemGen[] = [
       const l1 = int(r, 1, 6) * 10;
       const l2 = pick(r, [5, 10, 20, 25, 40, 50].filter((x) => x !== l1));
       const F2 = (F1 * l1) / l2;
-      return { prompt: t(`На рычаг действует сила ${F1} Н с плечом ${l1} см. Какую силу нужно приложить с плечом ${l2} см для равновесия?`, `A force of ${F1} N acts at ${l1} cm. What force at ${l2} cm balances the lever?`), answer: round(F2, 2), unit: U.N, wrong: [round((F1 * l2) / l1, 2), F1, round(F1 * l1 * l2 / 100, 1)], solution: t(`F₁l₁ = F₂l₂ ⇒ F₂ = ${F1}·${l1} / ${l2} = ${n(F2)} Н`, `F₂ = F₁l₁/l₂ = ${round(F2, 2)} N`) };
+      return { scene: { id: 'lever', n: { F1, l1, l2 } }, prompt: t(`На рычаг действует сила ${F1} Н с плечом ${l1} см. Какую силу нужно приложить с плечом ${l2} см для равновесия?`, `A force of ${F1} N acts at ${l1} cm. What force at ${l2} cm balances the lever?`), answer: round(F2, 2), unit: U.N, wrong: [round((F1 * l2) / l1, 2), F1, round(F1 * l1 * l2 / 100, 1)], solution: t(`F₁l₁ = F₂l₂ ⇒ F₂ = ${F1}·${l1} / ${l2} = ${n(F2)} Н`, `F₂ = F₁l₁/l₂ = ${round(F2, 2)} N`) };
     },
   },
   {
@@ -198,7 +205,7 @@ export const PROBLEMS: ProblemGen[] = [
       const m = int(r, 1, 20) * 50;
       const v = int(r, 2, 20);
       const E = (m * v * v) / 2;
-      return { prompt: t(`Автомобиль массой ${m} кг едет со скоростью ${v} м/с. Найди его кинетическую энергию.`, `A ${m} kg car moves at ${v} m/s. Find its kinetic energy.`), answer: E / 1000, unit: U.kJ, wrong: [(m * v) / 1000, (m * v * v) / 1000, E], solution: t(`E = mv²/2 = ${m}·${v}²/2 = ${E} Дж = ${n(E / 1000)} кДж`, `E = mv²/2 = ${E} J`) };
+      return { scene: { id: 'ride', n: { m, v } }, prompt: t(`Автомобиль массой ${m} кг едет со скоростью ${v} м/с. Найди его кинетическую энергию.`, `A ${m} kg car moves at ${v} m/s. Find its kinetic energy.`), answer: E / 1000, unit: U.kJ, wrong: [(m * v) / 1000, (m * v * v) / 1000, E], solution: t(`E = mv²/2 = ${m}·${v}²/2 = ${E} Дж = ${n(E / 1000)} кДж`, `E = mv²/2 = ${E} J`) };
     },
   },
   {
@@ -206,7 +213,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const m = int(r, 1, 50);
       const h = int(r, 2, 30);
-      return { prompt: t(`Груз массой ${m} кг подняли на высоту ${h} м. Какая у него потенциальная энергия (g = 10)?`, `A ${m} kg load is lifted ${h} m. Find its potential energy (g = 10).`), answer: m * 10 * h, unit: U.J, wrong: [m * h, m * 10 + h, (m * 10 * h) / 2], solution: t(`E = mgh = ${m}·10·${h} = ${m * 10 * h} Дж`, `E = mgh = ${m * 10 * h} J`) };
+      return { scene: { id: 'crane', n: { m, h } }, prompt: t(`Груз массой ${m} кг подняли на высоту ${h} м. Какая у него потенциальная энергия (g = 10)?`, `A ${m} kg load is lifted ${h} m. Find its potential energy (g = 10).`), answer: m * 10 * h, unit: U.J, wrong: [m * h, m * 10 + h, (m * 10 * h) / 2], solution: t(`E = mgh = ${m}·10·${h} = ${m * 10 * h} Дж`, `E = mgh = ${m * 10 * h} J`) };
     },
   },
   /* ===== physics 8 ===== */
@@ -216,7 +223,7 @@ export const PROBLEMS: ProblemGen[] = [
       const m = pick(r, [0.5, 1, 1.5, 2, 3, 5]);
       const dt = int(r, 2, 8) * 10;
       const Q = 4200 * m * dt;
-      return { prompt: t(`Сколько теплоты нужно, чтобы нагреть ${n(m)} кг воды на ${dt} °C? (c = 4200 Дж/(кг·°C))`, `How much heat warms ${m} kg of water by ${dt} °C? (c = 4200 J/(kg·°C))`), answer: Q / 1000, unit: U.kJ, wrong: [Q, (4200 * dt) / 1000, (Q / 1000) * 2], solution: t(`Q = cmΔt = 4200·${n(m)}·${dt} = ${Q} Дж = ${n(Q / 1000)} кДж`, `Q = cmΔt = ${Q} J`) };
+      return { scene: { id: 'boil', n: { m, dt } }, prompt: t(`Сколько теплоты нужно, чтобы нагреть ${n(m)} кг воды на ${dt} °C? (c = 4200 Дж/(кг·°C))`, `How much heat warms ${m} kg of water by ${dt} °C? (c = 4200 J/(kg·°C))`), answer: Q / 1000, unit: U.kJ, wrong: [Q, (4200 * dt) / 1000, (Q / 1000) * 2], solution: t(`Q = cmΔt = 4200·${n(m)}·${dt} = ${Q} Дж = ${n(Q / 1000)} кДж`, `Q = cmΔt = ${Q} J`) };
     },
   },
   {
@@ -233,7 +240,7 @@ export const PROBLEMS: ProblemGen[] = [
       const R = pick(r, [2, 4, 5, 10, 20, 25, 40, 50]);
       const I = pick(r, [0.2, 0.5, 1, 1.5, 2, 3]);
       const Uv = R * I;
-      return { prompt: t(`Напряжение на резисторе ${n(Uv)} В, сопротивление ${R} Ом. Найди силу тока.`, `A ${R} Ω resistor has ${Uv} V across it. Find the current.`), answer: I, unit: U.A, wrong: [Uv * R, round(R / Uv, 3), I * 2], solution: t(`I = U / R = ${n(Uv)} / ${R} = ${n(I)} А`, `I = U/R = ${I} A`) };
+      return { scene: { id: 'circuit', n: { U: Uv, R } }, prompt: t(`Напряжение на резисторе ${n(Uv)} В, сопротивление ${R} Ом. Найди силу тока.`, `A ${R} Ω resistor has ${Uv} V across it. Find the current.`), answer: I, unit: U.A, wrong: [Uv * R, round(R / Uv, 3), I * 2], solution: t(`I = U / R = ${n(Uv)} / ${R} = ${n(I)} А`, `I = U/R = ${I} A`) };
     },
   },
   {
@@ -243,7 +250,7 @@ export const PROBLEMS: ProblemGen[] = [
       const R2 = pick(r, [2, 3, 4, 6, 10, 12]);
       const par = r() < 0.5;
       const ans = par ? (R1 * R2) / (R1 + R2) : R1 + R2;
-      return { prompt: t(`Резисторы ${R1} Ом и ${R2} Ом соединены ${par ? 'параллельно' : 'последовательно'}. Найди общее сопротивление.`, `Resistors of ${R1} Ω and ${R2} Ω are connected in ${par ? 'parallel' : 'series'}. Find the total resistance.`), answer: round(ans, 2), unit: U.Ohm, wrong: [round(par ? R1 + R2 : (R1 * R2) / (R1 + R2), 2), R1 * R2, round(Math.abs(R1 - R2) + 1, 0)], solution: par ? t(`R = R₁R₂ / (R₁ + R₂) = ${R1 * R2} / ${R1 + R2} = ${n(ans)} Ом`, `R = R₁R₂/(R₁+R₂) = ${round(ans, 2)} Ω`) : t(`R = R₁ + R₂ = ${ans} Ом`, `R = R₁ + R₂ = ${ans} Ω`) };
+      return { scene: { id: 'resistors', n: { R1, R2, par: par ? 1 : 0 } }, prompt: t(`Резисторы ${R1} Ом и ${R2} Ом соединены ${par ? 'параллельно' : 'последовательно'}. Найди общее сопротивление.`, `Resistors of ${R1} Ω and ${R2} Ω are connected in ${par ? 'parallel' : 'series'}. Find the total resistance.`), answer: round(ans, 2), unit: U.Ohm, wrong: [round(par ? R1 + R2 : (R1 * R2) / (R1 + R2), 2), R1 * R2, round(Math.abs(R1 - R2) + 1, 0)], solution: par ? t(`R = R₁R₂ / (R₁ + R₂) = ${R1 * R2} / ${R1 + R2} = ${n(ans)} Ом`, `R = R₁R₂/(R₁+R₂) = ${round(ans, 2)} Ω`) : t(`R = R₁ + R₂ = ${ans} Ом`, `R = R₁ + R₂ = ${ans} Ω`) };
     },
   },
   {
@@ -251,7 +258,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const Uv = pick(r, [12, 24, 110, 220]);
       const I = pick(r, [0.5, 1, 2, 4, 5, 10]);
-      return { prompt: t(`Прибор работает при напряжении ${Uv} В и силе тока ${n(I)} А. Какова его мощность?`, `A device runs at ${Uv} V and ${I} A. What is its power?`), answer: Uv * I, unit: U.W, wrong: [round(Uv / I, 2), Uv + I, Uv * I * I], solution: t(`P = UI = ${Uv}·${n(I)} = ${n(Uv * I)} Вт`, `P = UI = ${Uv * I} W`) };
+      return { scene: { id: 'circuit', n: { U: Uv, I } }, prompt: t(`Прибор работает при напряжении ${Uv} В и силе тока ${n(I)} А. Какова его мощность?`, `A device runs at ${Uv} V and ${I} A. What is its power?`), answer: Uv * I, unit: U.W, wrong: [round(Uv / I, 2), Uv + I, Uv * I * I], solution: t(`P = UI = ${Uv}·${n(I)} = ${n(Uv * I)} Вт`, `P = UI = ${Uv * I} W`) };
     },
   },
   {
@@ -261,14 +268,14 @@ export const PROBLEMS: ProblemGen[] = [
       const R = pick(r, [5, 10, 20, 50]);
       const tt = pick(r, [10, 30, 60, 120]);
       const Q = I * I * R * tt;
-      return { prompt: t(`Через проводник сопротивлением ${R} Ом течёт ток ${I} А. Сколько теплоты выделится за ${tt} с?`, `${I} A flows through ${R} Ω. How much heat is released in ${tt} s?`), answer: Q, unit: U.J, wrong: [I * R * tt, Q * 2, I * I * R], solution: t(`Q = I²Rt = ${I}²·${R}·${tt} = ${Q} Дж`, `Q = I²Rt = ${Q} J`) };
+      return { scene: { id: 'circuit', n: { I, R, s: tt } }, prompt: t(`Через проводник сопротивлением ${R} Ом течёт ток ${I} А. Сколько теплоты выделится за ${tt} с?`, `${I} A flows through ${R} Ω. How much heat is released in ${tt} s?`), answer: Q, unit: U.J, wrong: [I * R * tt, Q * 2, I * I * R], solution: t(`Q = I²Rt = ${I}²·${R}·${tt} = ${Q} Дж`, `Q = I²Rt = ${Q} J`) };
     },
   },
   {
     id: 'lens-power', subject: 'physics', grade: 8, topics: ['p8-lenses'], title: t('Оптическая сила', 'Optical power'),
     make: (r) => {
       const F = pick(r, [10, 20, 25, 40, 50, 100]);
-      return { prompt: t(`Фокусное расстояние линзы ${F} см. Найди её оптическую силу.`, `A lens has a focal length of ${F} cm. Find its optical power.`), answer: 100 / F, unit: U.dptr, wrong: [F, round(1 / F, 3), F / 10], solution: t(`F = ${F} см = ${n(F / 100)} м; D = 1/F = ${n(100 / F)} дптр`, `D = 1/F = ${100 / F} D`) };
+      return { scene: { id: 'lens', n: { F } }, prompt: t(`Фокусное расстояние линзы ${F} см. Найди её оптическую силу.`, `A lens has a focal length of ${F} cm. Find its optical power.`), answer: 100 / F, unit: U.dptr, wrong: [F, round(1 / F, 3), F / 10], solution: t(`F = ${F} см = ${n(F / 100)} м; D = 1/F = ${n(100 / F)} дптр`, `D = 1/F = ${100 / F} D`) };
     },
   },
   /* ===== physics 9 ===== */
@@ -278,7 +285,7 @@ export const PROBLEMS: ProblemGen[] = [
       const v0 = int(r, 0, 10);
       const a = int(r, 1, 5);
       const tt = int(r, 2, 10);
-      return { prompt: t(`Тело имело скорость ${v0} м/с и двигалось с ускорением ${a} м/с². Какой станет скорость через ${tt} с?`, `A body at ${v0} m/s accelerates at ${a} m/s². What is its speed after ${tt} s?`), answer: v0 + a * tt, unit: U.ms, wrong: [a * tt, v0 * tt + a, v0 + (a * tt * tt) / 2], solution: t(`v = v₀ + at = ${v0} + ${a}·${tt} = ${v0 + a * tt} м/с`, `v = v₀ + at = ${v0 + a * tt} m/s`) };
+      return { scene: { id: 'ride', n: { v0, a, s: tt } }, prompt: t(`Тело имело скорость ${v0} м/с и двигалось с ускорением ${a} м/с². Какой станет скорость через ${tt} с?`, `A body at ${v0} m/s accelerates at ${a} m/s². What is its speed after ${tt} s?`), answer: v0 + a * tt, unit: U.ms, wrong: [a * tt, v0 * tt + a, v0 + (a * tt * tt) / 2], solution: t(`v = v₀ + at = ${v0} + ${a}·${tt} = ${v0 + a * tt} м/с`, `v = v₀ + at = ${v0 + a * tt} m/s`) };
     },
   },
   {
@@ -286,7 +293,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const tt = int(r, 1, 6);
       const h = (10 * tt * tt) / 2;
-      return { prompt: t(`Камень падал без начальной скорости ${tt} с. С какой высоты он упал? (g = 10 м/с²)`, `A stone falls from rest for ${tt} s. From what height? (g = 10 m/s²)`), answer: h, unit: U.m, wrong: [10 * tt, 10 * tt * tt, h / 2], solution: t(`h = gt²/2 = 10·${tt}²/2 = ${h} м`, `h = gt²/2 = ${h} m`) };
+      return { scene: { id: 'fall', n: { s: tt } }, prompt: t(`Камень падал без начальной скорости ${tt} с. С какой высоты он упал? (g = 10 м/с²)`, `A stone falls from rest for ${tt} s. From what height? (g = 10 m/s²)`), answer: h, unit: U.m, wrong: [10 * tt, 10 * tt * tt, h / 2], solution: t(`h = gt²/2 = 10·${tt}²/2 = ${h} м`, `h = gt²/2 = ${h} m`) };
     },
   },
   {
@@ -295,7 +302,7 @@ export const PROBLEMS: ProblemGen[] = [
       const m = int(r, 2, 50);
       const a = int(r, 1, 6);
       const F = m * a;
-      return { prompt: t(`На тело массой ${m} кг действует сила ${F} Н. С каким ускорением оно движется?`, `A ${F} N force acts on ${m} kg. What is the acceleration?`), answer: a, unit: U.ms2, wrong: [F * m, round(m / F, 3), a * 10], solution: t(`a = F / m = ${F} / ${m} = ${a} м/с²`, `a = F/m = ${a} m/s²`) };
+      return { scene: { id: 'pull', n: { m, F } }, prompt: t(`На тело массой ${m} кг действует сила ${F} Н. С каким ускорением оно движется?`, `A ${F} N force acts on ${m} kg. What is the acceleration?`), answer: a, unit: U.ms2, wrong: [F * m, round(m / F, 3), a * 10], solution: t(`a = F / m = ${F} / ${m} = ${a} м/с²`, `a = F/m = ${a} m/s²`) };
     },
   },
   {
@@ -305,7 +312,7 @@ export const PROBLEMS: ProblemGen[] = [
       const m2 = int(r, 1, 10) * 10;
       const v1 = int(r, 2, 10);
       const v = (m1 * v1) / (m1 + m2);
-      return { prompt: t(`Тележка ${m1} кг со скоростью ${v1} м/с сцепляется с неподвижной тележкой ${m2} кг. Какой станет скорость?`, `A ${m1} kg cart at ${v1} m/s couples with a resting ${m2} kg cart. Final speed?`), answer: round(v, 2), unit: U.ms, wrong: [v1, round((m2 * v1) / (m1 + m2), 2), round(v1 / 2, 2)], solution: t(`m₁v₁ = (m₁ + m₂)v ⇒ v = ${m1}·${v1} / ${m1 + m2} = ${n(v)} м/с`, `v = m₁v₁/(m₁+m₂) = ${round(v, 2)} m/s`) };
+      return { scene: { id: 'crash', n: { m1, m2, v1 } }, prompt: t(`Тележка ${m1} кг со скоростью ${v1} м/с сцепляется с неподвижной тележкой ${m2} кг. Какой станет скорость?`, `A ${m1} kg cart at ${v1} m/s couples with a resting ${m2} kg cart. Final speed?`), answer: round(v, 2), unit: U.ms, wrong: [v1, round((m2 * v1) / (m1 + m2), 2), round(v1 / 2, 2)], solution: t(`m₁v₁ = (m₁ + m₂)v ⇒ v = ${m1}·${v1} / ${m1 + m2} = ${n(v)} м/с`, `v = m₁v₁/(m₁+m₂) = ${round(v, 2)} m/s`) };
     },
   },
   {
@@ -313,7 +320,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const v = pick(r, [340, 1500, 5000]);
       const nu = pick(r, [100, 170, 200, 250, 500, 1000]);
-      return { prompt: t(`Звук частотой ${nu} Гц распространяется со скоростью ${v} м/с. Найди длину волны.`, `Sound at ${nu} Hz travels at ${v} m/s. Find the wavelength.`), answer: round(v / nu, 3), unit: U.m, wrong: [v * nu, round(nu / v, 4), round((v / nu) * 2, 3)], solution: t(`λ = v / ν = ${v} / ${nu} = ${n(v / nu)} м`, `λ = v/ν = ${round(v / nu, 3)} m`) };
+      return { scene: { id: 'wave', n: { v, nu } }, prompt: t(`Звук частотой ${nu} Гц распространяется со скоростью ${v} м/с. Найди длину волны.`, `Sound at ${nu} Hz travels at ${v} m/s. Find the wavelength.`), answer: round(v / nu, 3), unit: U.m, wrong: [v * nu, round(nu / v, 4), round((v / nu) * 2, 3)], solution: t(`λ = v / ν = ${v} / ${nu} = ${n(v / nu)} м`, `λ = v/ν = ${round(v / nu, 3)} m`) };
     },
   },
   {
@@ -322,7 +329,7 @@ export const PROBLEMS: ProblemGen[] = [
       const N = pick(r, [10, 20, 30, 50]);
       const T = pick(r, [0.5, 1, 2, 4]);
       const tt = N * T;
-      return { prompt: t(`Маятник совершил ${N} колебаний за ${tt} с. Найди частоту колебаний.`, `A pendulum makes ${N} swings in ${tt} s. Find the frequency.`), answer: round(1 / T, 3), unit: U.Hz, wrong: [T, N * tt, round(tt / N / 2, 3)], solution: t(`T = t / N = ${tt} / ${N} = ${n(T)} с; ν = 1/T = ${n(1 / T)} Гц`, `ν = N/t = ${1 / T} Hz`) };
+      return { scene: { id: 'swing', n: { N, s: tt } }, prompt: t(`Маятник совершил ${N} колебаний за ${tt} с. Найди частоту колебаний.`, `A pendulum makes ${N} swings in ${tt} s. Find the frequency.`), answer: round(1 / T, 3), unit: U.Hz, wrong: [T, N * tt, round(tt / N / 2, 3)], solution: t(`T = t / N = ${tt} / ${N} = ${n(T)} с; ν = 1/T = ${n(1 / T)} Гц`, `ν = N/t = ${1 / T} Hz`) };
     },
   },
   {
@@ -330,7 +337,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const v = int(r, 2, 20);
       const R = pick(r, [1, 2, 4, 5, 10, 20, 50]);
-      return { prompt: t(`Тело движется по окружности радиусом ${R} м со скоростью ${v} м/с. Найди центростремительное ускорение.`, `A body moves round a ${R} m circle at ${v} m/s. Find the centripetal acceleration.`), answer: round((v * v) / R, 2), unit: U.ms2, wrong: [round(v / R, 2), v * v * R, round((v * v) / R / 2, 2)], solution: t(`a = v² / R = ${v * v} / ${R} = ${n((v * v) / R)} м/с²`, `a = v²/R = ${round((v * v) / R, 2)} m/s²`) };
+      return { scene: { id: 'circle', n: { v, R } }, prompt: t(`Тело движется по окружности радиусом ${R} м со скоростью ${v} м/с. Найди центростремительное ускорение.`, `A body moves round a ${R} m circle at ${v} m/s. Find the centripetal acceleration.`), answer: round((v * v) / R, 2), unit: U.ms2, wrong: [round(v / R, 2), v * v * R, round((v * v) / R / 2, 2)], solution: t(`a = v² / R = ${v * v} / ${R} = ${n((v * v) / R)} м/с²`, `a = v²/R = ${round((v * v) / R, 2)} m/s²`) };
     },
   },
   /* ===== physics 10–11 ===== */
@@ -340,7 +347,7 @@ export const PROBLEMS: ProblemGen[] = [
       const p1 = pick(r, [100, 120, 150, 200]);
       const V1 = pick(r, [2, 4, 6, 8, 12]);
       const V2 = pick(r, [1, 2, 3, 4].filter((x) => x < V1));
-      return { prompt: t(`Газ при давлении ${p1} кПа занимал ${V1} л. Его изотермически сжали до ${V2} л. Каким стало давление?`, `Gas at ${p1} kPa in ${V1} L is compressed isothermally to ${V2} L. New pressure?`), answer: round((p1 * V1) / V2, 1), unit: U.kPa, wrong: [round((p1 * V2) / V1, 1), p1, round(p1 * V1 * V2, 0)], solution: t(`p₁V₁ = p₂V₂ ⇒ p₂ = ${p1}·${V1} / ${V2} = ${n((p1 * V1) / V2)} кПа`, `p₂ = p₁V₁/V₂ = ${round((p1 * V1) / V2, 1)} kPa`) };
+      return { scene: { id: 'gas', n: { p1, V1, V2 } }, prompt: t(`Газ при давлении ${p1} кПа занимал ${V1} л. Его изотермически сжали до ${V2} л. Каким стало давление?`, `Gas at ${p1} kPa in ${V1} L is compressed isothermally to ${V2} L. New pressure?`), answer: round((p1 * V1) / V2, 1), unit: U.kPa, wrong: [round((p1 * V2) / V1, 1), p1, round(p1 * V1 * V2, 0)], solution: t(`p₁V₁ = p₂V₂ ⇒ p₂ = ${p1}·${V1} / ${V2} = ${n((p1 * V1) / V2)} кПа`, `p₂ = p₁V₁/V₂ = ${round((p1 * V1) / V2, 1)} kPa`) };
     },
   },
   {
@@ -350,7 +357,7 @@ export const PROBLEMS: ProblemGen[] = [
       const q2 = int(r, 1, 6);
       const rr = pick(r, [0.1, 0.2, 0.3, 0.5]);
       const F = (9e9 * q1 * 1e-6 * q2 * 1e-6) / (rr * rr);
-      return { prompt: t(`Заряды ${q1} мкКл и ${q2} мкКл находятся на расстоянии ${n(rr)} м. Найди силу их взаимодействия (k = 9·10⁹).`, `Charges of ${q1} µC and ${q2} µC are ${rr} m apart. Find the force (k = 9·10⁹).`), answer: round(F, 3), unit: U.N, wrong: [round(F * rr, 4), round(F * 10, 3), round((9e9 * q1 * q2 * 1e-12) / rr, 4)], digits: 4, solution: t(`F = kq₁q₂ / r² = 9·10⁹·${q1}·10⁻⁶·${q2}·10⁻⁶ / ${n(rr)}² = ${n(F)} Н`, `F = kq₁q₂/r² = ${round(F, 3)} N`) };
+      return { scene: { id: 'charges', n: { q1, q2, r: rr } }, prompt: t(`Заряды ${q1} мкКл и ${q2} мкКл находятся на расстоянии ${n(rr)} м. Найди силу их взаимодействия (k = 9·10⁹).`, `Charges of ${q1} µC and ${q2} µC are ${rr} m apart. Find the force (k = 9·10⁹).`), answer: round(F, 3), unit: U.N, wrong: [round(F * rr, 4), round(F * 10, 3), round((9e9 * q1 * q2 * 1e-12) / rr, 4)], digits: 4, solution: t(`F = kq₁q₂ / r² = 9·10⁹·${q1}·10⁻⁶·${q2}·10⁻⁶ / ${n(rr)}² = ${n(F)} Н`, `F = kq₁q₂/r² = ${round(F, 3)} N`) };
     },
   },
   {
@@ -359,7 +366,7 @@ export const PROBLEMS: ProblemGen[] = [
       const E = pick(r, [4.5, 6, 9, 12, 24]);
       const Rr = pick(r, [1, 2, 3, 5, 10]);
       const ri = pick(r, [0.5, 1, 2]);
-      return { prompt: t(`ЭДС источника ${n(E)} В, внутреннее сопротивление ${n(ri)} Ом, внешнее ${Rr} Ом. Найди силу тока.`, `EMF ${E} V, internal resistance ${ri} Ω, external ${Rr} Ω. Find the current.`), answer: round(E / (Rr + ri), 2), unit: U.A, wrong: [round(E / Rr, 2), round(E / ri, 2), round(E * (Rr + ri), 1)], solution: t(`I = ε / (R + r) = ${n(E)} / ${n(Rr + ri)} = ${n(E / (Rr + ri))} А`, `I = ε/(R+r) = ${round(E / (Rr + ri), 2)} A`) };
+      return { scene: { id: 'circuit', n: { E, r: ri, R: Rr } }, prompt: t(`ЭДС источника ${n(E)} В, внутреннее сопротивление ${n(ri)} Ом, внешнее ${Rr} Ом. Найди силу тока.`, `EMF ${E} V, internal resistance ${ri} Ω, external ${Rr} Ω. Find the current.`), answer: round(E / (Rr + ri), 2), unit: U.A, wrong: [round(E / Rr, 2), round(E / ri, 2), round(E * (Rr + ri), 1)], solution: t(`I = ε / (R + r) = ${n(E)} / ${n(Rr + ri)} = ${n(E / (Rr + ri))} А`, `I = ε/(R+r) = ${round(E / (Rr + ri), 2)} A`) };
     },
   },
   {
@@ -367,7 +374,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const C = pick(r, [2, 5, 10, 20, 50, 100]);
       const Uv = pick(r, [10, 12, 50, 100, 200]);
-      return { prompt: t(`Конденсатор ёмкостью ${C} мкФ зарядили до ${Uv} В. Каков его заряд?`, `A ${C} µF capacitor is charged to ${Uv} V. What is its charge?`), answer: C * Uv, unit: U.uC, wrong: [round(C / Uv, 3), round((C * Uv * Uv) / 2, 0), C + Uv], solution: t(`q = CU = ${C}·${Uv} = ${C * Uv} мкКл`, `q = CU = ${C * Uv} µC`) };
+      return { scene: { id: 'capacitor', n: { C, U: Uv } }, prompt: t(`Конденсатор ёмкостью ${C} мкФ зарядили до ${Uv} В. Каков его заряд?`, `A ${C} µF capacitor is charged to ${Uv} V. What is its charge?`), answer: C * Uv, unit: U.uC, wrong: [round(C / Uv, 3), round((C * Uv * Uv) / 2, 0), C + Uv], solution: t(`q = CU = ${C}·${Uv} = ${C * Uv} мкКл`, `q = CU = ${C * Uv} µC`) };
     },
   },
   {
@@ -376,14 +383,14 @@ export const PROBLEMS: ProblemGen[] = [
       const N0 = pick(r, [800, 1600, 3200, 6400]);
       const T = pick(r, [2, 3, 5, 8]);
       const k = int(r, 1, 4);
-      return { prompt: t(`Было ${N0} радиоактивных ядер, период полураспада ${T} суток. Сколько ядер останется через ${T * k} суток?`, `There are ${N0} nuclei with a half-life of ${T} days. How many remain after ${T * k} days?`), answer: N0 / 2 ** k, unit: U.nuc, wrong: [N0 / (2 * k), N0 / 2 ** (k + 1), k === 1 ? N0 / 4 : N0 / 2], solution: t(`N = N₀ / 2^(t/T) = ${N0} / 2^${k} = ${N0 / 2 ** k}`, `N = N₀/2^(t/T) = ${N0 / 2 ** k}`) };
+      return { scene: { id: 'decay', n: { N0, T, k } }, prompt: t(`Было ${N0} радиоактивных ядер, период полураспада ${T} суток. Сколько ядер останется через ${T * k} суток?`, `There are ${N0} nuclei with a half-life of ${T} days. How many remain after ${T * k} days?`), answer: N0 / 2 ** k, unit: U.nuc, wrong: [N0 / (2 * k), N0 / 2 ** (k + 1), k === 1 ? N0 / 4 : N0 / 2], solution: t(`N = N₀ / 2^(t/T) = ${N0} / 2^${k} = ${N0 / 2 ** k}`, `N = N₀/2^(t/T) = ${N0 / 2 ** k}`) };
     },
   },
   {
     id: 'photon', subject: 'physics', grade: 11, topics: ['p11-quanta', 'p11-photons'], title: t('Энергия фотона', 'Photon energy'),
     make: (r) => {
       const lam = pick(r, [310, 400, 496, 620, 248]);
-      return { prompt: t(`Найди энергию фотона с длиной волны ${lam} нм (hc ≈ 1240 эВ·нм).`, `Find the energy of a ${lam} nm photon (hc ≈ 1240 eV·nm).`), answer: round(1240 / lam, 2), unit: U.eV, wrong: [round(lam / 1240, 3), round(1240 * lam, 0), round(1240 / lam / 2, 2)], solution: t(`E = hc / λ = 1240 / ${lam} = ${n(1240 / lam)} эВ`, `E = hc/λ = ${round(1240 / lam, 2)} eV`) };
+      return { scene: { id: 'wave', n: { nm: lam } }, prompt: t(`Найди энергию фотона с длиной волны ${lam} нм (hc ≈ 1240 эВ·нм).`, `Find the energy of a ${lam} nm photon (hc ≈ 1240 eV·nm).`), answer: round(1240 / lam, 2), unit: U.eV, wrong: [round(lam / 1240, 3), round(1240 * lam, 0), round(1240 / lam / 2, 2)], solution: t(`E = hc / λ = 1240 / ${lam} = ${n(1240 / lam)} эВ`, `E = hc/λ = ${round(1240 / lam, 2)} eV`) };
     },
   },
   {
@@ -392,7 +399,7 @@ export const PROBLEMS: ProblemGen[] = [
       const F = pick(r, [10, 15, 20]);
       const d = pick(r, [30, 40, 60]);
       const f = (F * d) / (d - F);
-      return { prompt: t(`Предмет стоит в ${d} см от собирающей линзы с фокусом ${F} см. На каком расстоянии получится изображение?`, `An object is ${d} cm from a converging lens with F = ${F} cm. Where is the image?`), answer: round(f, 1), unit: U.cm, wrong: [round((F * d) / (d + F), 1), d - F, d + F], solution: t(`1/F = 1/d + 1/f ⇒ f = Fd / (d − F) = ${F}·${d} / ${d - F} = ${n(f)} см`, `f = Fd/(d−F) = ${round(f, 1)} cm`) };
+      return { scene: { id: 'lens', n: { F, d } }, prompt: t(`Предмет стоит в ${d} см от собирающей линзы с фокусом ${F} см. На каком расстоянии получится изображение?`, `An object is ${d} cm from a converging lens with F = ${F} cm. Where is the image?`), answer: round(f, 1), unit: U.cm, wrong: [round((F * d) / (d + F), 1), d - F, d + F], solution: t(`1/F = 1/d + 1/f ⇒ f = Fd / (d − F) = ${F}·${d} / ${d - F} = ${n(f)} см`, `f = Fd/(d−F) = ${round(f, 1)} cm`) };
     },
   },
   /* ===== chemistry ===== */
@@ -435,7 +442,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const ms = pick(r, [5, 10, 15, 20, 25, 40]);
       const mw = pick(r, [45, 90, 135, 180, 60, 160]);
-      return { prompt: t(`В ${mw} г воды растворили ${ms} г соли. Какова массовая доля соли?`, `${ms} g of salt dissolve in ${mw} g of water. What is the mass fraction?`), answer: round((ms * 100) / (ms + mw), 1), unit: U.pct, wrong: [round((ms * 100) / mw, 1), round(ms + mw, 0), round((mw * 100) / (ms + mw), 1)], solution: t(`ω = m(соли) / m(раствора) = ${ms} / ${ms + mw} · 100% = ${n(round((ms * 100) / (ms + mw), 1))}%`, `ω = ${ms}/${ms + mw} = ${round((ms * 100) / (ms + mw), 1)}%`) };
+      return { scene: { id: 'solution', n: { salt: ms, water: mw } }, prompt: t(`В ${mw} г воды растворили ${ms} г соли. Какова массовая доля соли?`, `${ms} g of salt dissolve in ${mw} g of water. What is the mass fraction?`), answer: round((ms * 100) / (ms + mw), 1), unit: U.pct, wrong: [round((ms * 100) / mw, 1), round(ms + mw, 0), round((mw * 100) / (ms + mw), 1)], solution: t(`ω = m(соли) / m(раствора) = ${ms} / ${ms + mw} · 100% = ${n(round((ms * 100) / (ms + mw), 1))}%`, `ω = ${ms}/${ms + mw} = ${round((ms * 100) / (ms + mw), 1)}%`) };
     },
   },
   {
@@ -565,7 +572,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const v = int(r, 2, 6) * 5;
       const h = (v * v) / 20;
-      return { prompt: t(`Мяч бросили вертикально вверх со скоростью ${v} м/с. На какую высоту он поднимется? (g = 10 м/с², сопротивление воздуха не учитывать)`, `A ball is thrown straight up at ${v} m/s. How high does it rise? (g = 10 m/s²)`), answer: h, unit: U.m, wrong: [(v * v) / 10, v / 2, (v * v) / 2], solution: t(`h = v² / 2g = ${v}² / 20 = ${n(h)} м`, `h = v²/2g = ${h} m`) };
+      return { scene: { id: 'fall', n: { up: v } }, prompt: t(`Мяч бросили вертикально вверх со скоростью ${v} м/с. На какую высоту он поднимется? (g = 10 м/с², сопротивление воздуха не учитывать)`, `A ball is thrown straight up at ${v} m/s. How high does it rise? (g = 10 m/s²)`), answer: h, unit: U.m, wrong: [(v * v) / 10, v / 2, (v * v) / 2], solution: t(`h = v² / 2g = ${v}² / 20 = ${n(h)} м`, `h = v²/2g = ${h} m`) };
     },
   },
   {
@@ -574,7 +581,7 @@ export const PROBLEMS: ProblemGen[] = [
       const h = pick(r, [5, 20, 45, 80, 125]);
       const v = int(r, 2, 10);
       const tt = Math.sqrt(h / 5);
-      return { prompt: t(`Камень бросили горизонтально с высоты ${h} м со скоростью ${v} м/с. На каком расстоянии от места броска (по горизонтали) он упадёт? (g = 10 м/с²)`, `A stone is thrown horizontally from ${h} m at ${v} m/s. How far away does it land? (g = 10 m/s²)`), answer: v * tt, unit: U.m, wrong: [(v * 2 * h) / 10, v * tt * 2, v * h], solution: t(`Время падения t = √(2h/g) = √(${2 * h}/10) = ${tt} с; L = v·t = ${v}·${tt} = ${v * tt} м`, `t = √(2h/g) = ${tt} s; L = vt = ${v * tt} m`) };
+      return { scene: { id: 'fall', n: { side: v, h } }, prompt: t(`Камень бросили горизонтально с высоты ${h} м со скоростью ${v} м/с. На каком расстоянии от места броска (по горизонтали) он упадёт? (g = 10 м/с²)`, `A stone is thrown horizontally from ${h} m at ${v} m/s. How far away does it land? (g = 10 m/s²)`), answer: v * tt, unit: U.m, wrong: [(v * 2 * h) / 10, v * tt * 2, v * h], solution: t(`Время падения t = √(2h/g) = √(${2 * h}/10) = ${tt} с; L = v·t = ${v}·${tt} = ${v * tt} м`, `t = √(2h/g) = ${tt} s; L = vt = ${v * tt} m`) };
     },
   },
   {
@@ -583,7 +590,7 @@ export const PROBLEMS: ProblemGen[] = [
       const m = int(r, 2, 50);
       const mu = pick(r, [0.1, 0.2, 0.25, 0.3, 0.4, 0.5]);
       const F = round(mu * m * 10, 2);
-      return { prompt: t(`Брусок массой ${m} кг тянут по горизонтальному столу равномерно. Коэффициент трения ${n(mu)}. Какова сила трения? (g = 10 м/с²)`, `A ${m} kg block slides steadily on a table, μ = ${mu}. Find the friction force (g = 10 m/s²).`), answer: F, unit: U.N, wrong: [round(mu * m, 2), m * 10, round(F * 10, 1)], solution: t(`F = μ·N = μ·m·g = ${n(mu)}·${m}·10 = ${n(F)} Н`, `F = μmg = ${F} N`) };
+      return { scene: { id: 'pull', n: { m, mu } }, prompt: t(`Брусок массой ${m} кг тянут по горизонтальному столу равномерно. Коэффициент трения ${n(mu)}. Какова сила трения? (g = 10 м/с²)`, `A ${m} kg block slides steadily on a table, μ = ${mu}. Find the friction force (g = 10 m/s²).`), answer: F, unit: U.N, wrong: [round(mu * m, 2), m * 10, round(F * 10, 1)], solution: t(`F = μ·N = μ·m·g = ${n(mu)}·${m}·10 = ${n(F)} Н`, `F = μmg = ${F} N`) };
     },
   },
   {
@@ -591,7 +598,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const l = pick(r, [0.25, 1, 2.25, 4]);
       const T = 2 * Math.sqrt(l);
-      return { prompt: t(`Найди период колебаний математического маятника длиной ${n(l)} м. Считай g ≈ π² м/с².`, `Find the period of a ${l} m pendulum. Take g ≈ π² m/s².`), answer: T, unit: U.s, wrong: [2 * l, Math.sqrt(l), 4 * Math.sqrt(l)], solution: t(`T = 2π√(l/g) = 2π√(${n(l)}/π²) = 2√${n(l)} = ${n(T)} с`, `T = 2π√(l/g) = 2√l = ${T} s`) };
+      return { scene: { id: 'swing', n: { l } }, prompt: t(`Найди период колебаний математического маятника длиной ${n(l)} м. Считай g ≈ π² м/с².`, `Find the period of a ${l} m pendulum. Take g ≈ π² m/s².`), answer: T, unit: U.s, wrong: [2 * l, Math.sqrt(l), 4 * Math.sqrt(l)], solution: t(`T = 2π√(l/g) = 2π√(${n(l)}/π²) = 2√${n(l)} = ${n(T)} с`, `T = 2π√(l/g) = 2√l = ${T} s`) };
     },
   },
   {
@@ -601,7 +608,7 @@ export const PROBLEMS: ProblemGen[] = [
       const m = pick(r, [0.1, 0.2, 0.4, 0.5, 1]);
       const k = round(m / ratio, 2);
       const s = Math.sqrt(ratio);
-      return { prompt: t(`Груз массой ${n(m)} кг висит на пружине жёсткостью ${n(k)} Н/м. Найди период колебаний (π = 3,14).`, `A ${m} kg mass hangs on a ${k} N/m spring. Find the period (π = 3.14).`), answer: round(6.28 * s, 2), unit: U.s, wrong: [round(6.28 * ratio, 3), round(3.14 * s, 2), round(6.28 / s, 1)], solution: t(`T = 2π√(m/k) = 6,28·√(${n(m)}/${n(k)}) = 6,28·${n(s)} = ${n(round(6.28 * s, 2))} с`, `T = 2π√(m/k) = ${round(6.28 * s, 2)} s`) };
+      return { scene: { id: 'bob', n: { m, k } }, prompt: t(`Груз массой ${n(m)} кг висит на пружине жёсткостью ${n(k)} Н/м. Найди период колебаний (π = 3,14).`, `A ${m} kg mass hangs on a ${k} N/m spring. Find the period (π = 3.14).`), answer: round(6.28 * s, 2), unit: U.s, wrong: [round(6.28 * ratio, 3), round(3.14 * s, 2), round(6.28 / s, 1)], solution: t(`T = 2π√(m/k) = 6,28·√(${n(m)}/${n(k)}) = 6,28·${n(s)} = ${n(round(6.28 * s, 2))} с`, `T = 2π√(m/k) = ${round(6.28 * s, 2)} s`) };
     },
   },
   {
@@ -612,21 +619,21 @@ export const PROBLEMS: ProblemGen[] = [
       const t1 = int(r, 1, 3) * 10;
       const t2 = int(r, 6, 9) * 10;
       const tt = (m1 * t1 + m2 * t2) / (m1 + m2);
-      return { prompt: t(`Смешали ${m1} кг воды при ${t1} °C и ${m2} кг воды при ${t2} °C. Какая установится температура? (потерями тепла пренебречь)`, `Mix ${m1} kg of water at ${t1} °C with ${m2} kg at ${t2} °C. What is the final temperature?`), answer: round(tt, 1), unit: t('°C', '°C'), digits: 1, wrong: [(t1 + t2) / 2, t2 - t1, round((m1 * t2 + m2 * t1) / (m1 + m2), 1)], solution: t(`Тепло отданное = тепло полученное: ${m2}·(${t2} − t) = ${m1}·(t − ${t1}) ⇒ t = (${m1}·${t1} + ${m2}·${t2}) / ${m1 + m2} = ${n(round(tt, 1))} °C`, `t = (m₁t₁ + m₂t₂)/(m₁ + m₂) = ${round(tt, 1)} °C`) };
+      return { scene: { id: 'mix', n: { m1, m2, t1, t2 } }, prompt: t(`Смешали ${m1} кг воды при ${t1} °C и ${m2} кг воды при ${t2} °C. Какая установится температура? (потерями тепла пренебречь)`, `Mix ${m1} kg of water at ${t1} °C with ${m2} kg at ${t2} °C. What is the final temperature?`), answer: round(tt, 1), unit: t('°C', '°C'), digits: 1, wrong: [(t1 + t2) / 2, t2 - t1, round((m1 * t2 + m2 * t1) / (m1 + m2), 1)], solution: t(`Тепло отданное = тепло полученное: ${m2}·(${t2} − t) = ${m1}·(t − ${t1}) ⇒ t = (${m1}·${t1} + ${m2}·${t2}) / ${m1 + m2} = ${n(round(tt, 1))} °C`, `t = (m₁t₁ + m₂t₂)/(m₁ + m₂) = ${round(tt, 1)} °C`) };
     },
   },
   {
     id: 'melting', subject: 'physics', grade: 8, topics: ['p8-melting'], title: t('Плавление льда', 'Melting ice'),
     make: (r) => {
       const m = pick(r, [0.5, 1, 2, 3, 4, 5]);
-      return { prompt: t(`Сколько теплоты нужно, чтобы расплавить ${n(m)} кг льда, взятого при 0 °C? (λ = 330 кДж/кг)`, `How much heat melts ${m} kg of ice at 0 °C? (λ = 330 kJ/kg)`), answer: 330 * m, unit: U.kJ, wrong: [round(330 / m, 1), 2300 * m, 33 * m], solution: t(`Q = λm = 330·${n(m)} = ${n(330 * m)} кДж (лёд уже при 0 °C, нагревать не нужно)`, `Q = λm = ${330 * m} kJ`) };
+      return { scene: { id: 'boil', n: { m, ice: 1 } }, prompt: t(`Сколько теплоты нужно, чтобы расплавить ${n(m)} кг льда, взятого при 0 °C? (λ = 330 кДж/кг)`, `How much heat melts ${m} kg of ice at 0 °C? (λ = 330 kJ/kg)`), answer: 330 * m, unit: U.kJ, wrong: [round(330 / m, 1), 2300 * m, 33 * m], solution: t(`Q = λm = 330·${n(m)} = ${n(330 * m)} кДж (лёд уже при 0 °C, нагревать не нужно)`, `Q = λm = ${330 * m} kJ`) };
     },
   },
   {
     id: 'boiling', subject: 'physics', grade: 8, topics: ['p8-boiling', 'p8-evaporation'], title: t('Парообразование', 'Vaporisation'),
     make: (r) => {
       const m = pick(r, [0.2, 0.5, 1, 2, 3]);
-      return { prompt: t(`Сколько теплоты нужно, чтобы превратить в пар ${n(m)} кг воды при 100 °C? (L = 2,3 МДж/кг)`, `How much heat turns ${m} kg of water at 100 °C into steam? (L = 2.3 MJ/kg)`), answer: round(2.3 * m, 2), unit: U.MJ, wrong: [round(0.33 * m, 3), round(2.3 / m, 2), round(23 * m, 1)], solution: t(`Q = Lm = 2,3·${n(m)} = ${n(round(2.3 * m, 2))} МДж`, `Q = Lm = ${round(2.3 * m, 2)} MJ`) };
+      return { scene: { id: 'boil', n: { m, steam: 1 } }, prompt: t(`Сколько теплоты нужно, чтобы превратить в пар ${n(m)} кг воды при 100 °C? (L = 2,3 МДж/кг)`, `How much heat turns ${m} kg of water at 100 °C into steam? (L = 2.3 MJ/kg)`), answer: round(2.3 * m, 2), unit: U.MJ, wrong: [round(0.33 * m, 3), round(2.3 / m, 2), round(23 * m, 1)], solution: t(`Q = Lm = 2,3·${n(m)} = ${n(round(2.3 * m, 2))} МДж`, `Q = Lm = ${round(2.3 * m, 2)} MJ`) };
     },
   },
   {
@@ -636,7 +643,7 @@ export const PROBLEMS: ProblemGen[] = [
       const T = pick(r, [300, 350, 400, 500]);
       const V = pick(r, [0.01, 0.02, 0.05, 0.1]);
       const p = round((nu * 8.31 * T) / V / 1000, 1);
-      return { prompt: t(`${nu} моль идеального газа занимают объём ${n(V)} м³ при температуре ${T} К. Найди давление газа (R = 8,31 Дж/(моль·К)).`, `${nu} mol of ideal gas fill ${V} m³ at ${T} K. Find the pressure (R = 8.31).`), answer: p, unit: U.kPa, digits: 1, wrong: [round(nu * 8.31 * T * V / 1000, 2), round((nu * 8.31 * (T - 273)) / V / 1000, 1), round(p * 1000, 0)], solution: t(`pV = νRT ⇒ p = νRT / V = ${nu}·8,31·${T} / ${n(V)} ≈ ${n(p)} кПа`, `p = νRT/V ≈ ${p} kPa`) };
+      return { scene: { id: 'gas', n: { nu, T, V } }, prompt: t(`${nu} моль идеального газа занимают объём ${n(V)} м³ при температуре ${T} К. Найди давление газа (R = 8,31 Дж/(моль·К)).`, `${nu} mol of ideal gas fill ${V} m³ at ${T} K. Find the pressure (R = 8.31).`), answer: p, unit: U.kPa, digits: 1, wrong: [round(nu * 8.31 * T * V / 1000, 2), round((nu * 8.31 * (T - 273)) / V / 1000, 1), round(p * 1000, 0)], solution: t(`pV = νRT ⇒ p = νRT / V = ${nu}·8,31·${T} / ${n(V)} ≈ ${n(p)} кПа`, `p = νRT/V ≈ ${p} kPa`) };
     },
   },
   {
@@ -654,7 +661,7 @@ export const PROBLEMS: ProblemGen[] = [
       const C = pick(r, [2, 4, 5, 10, 20]);
       const Uv = pick(r, [10, 20, 50, 100]);
       const W = (C * Uv * Uv) / 2 / 1000;
-      return { prompt: t(`Конденсатор ёмкостью ${C} мкФ заряжен до ${Uv} В. Какая энергия в нём запасена?`, `A ${C} µF capacitor is charged to ${Uv} V. How much energy does it store?`), answer: W, unit: t('мДж', 'mJ'), wrong: [W * 2, (C * Uv) / 2 / 1000, (C * Uv * Uv) / 2], solution: t(`W = CU²/2 = ${C}·10⁻⁶·${Uv}² / 2 = ${n(W)}·10⁻³ Дж = ${n(W)} мДж`, `W = CU²/2 = ${W} mJ`) };
+      return { scene: { id: 'capacitor', n: { C, U: Uv, energy: 1 } }, prompt: t(`Конденсатор ёмкостью ${C} мкФ заряжен до ${Uv} В. Какая энергия в нём запасена?`, `A ${C} µF capacitor is charged to ${Uv} V. How much energy does it store?`), answer: W, unit: t('мДж', 'mJ'), wrong: [W * 2, (C * Uv) / 2 / 1000, (C * Uv * Uv) / 2], solution: t(`W = CU²/2 = ${C}·10⁻⁶·${Uv}² / 2 = ${n(W)}·10⁻³ Дж = ${n(W)} мДж`, `W = CU²/2 = ${W} mJ`) };
     },
   },
   {
@@ -684,7 +691,7 @@ export const PROBLEMS: ProblemGen[] = [
       const N1 = pick(r, [500, 1000, 2000]);
       const N2 = pick(r, [50, 100, 250, 500]);
       const U2 = round((U1 * N2) / N1, 1);
-      return { prompt: t(`Первичная обмотка трансформатора — ${N1} витков, вторичная — ${N2}. На первичную подали ${U1} В. Какое напряжение на вторичной?`, `A transformer has ${N1} primary and ${N2} secondary turns; ${U1} V is applied. Find the secondary voltage.`), answer: U2, unit: U.V, digits: 1, wrong: [round((U1 * N1) / N2, 1), round(U1 / N2, 2), round(U2 * 2, 1)], solution: t(`U₂ / U₁ = N₂ / N₁ ⇒ U₂ = ${U1}·${N2} / ${N1} = ${n(U2)} В`, `U₂ = U₁N₂/N₁ = ${U2} V`) };
+      return { scene: { id: 'transformer', n: { U1, N1, N2 } }, prompt: t(`Первичная обмотка трансформатора — ${N1} витков, вторичная — ${N2}. На первичную подали ${U1} В. Какое напряжение на вторичной?`, `A transformer has ${N1} primary and ${N2} secondary turns; ${U1} V is applied. Find the secondary voltage.`), answer: U2, unit: U.V, digits: 1, wrong: [round((U1 * N1) / N2, 1), round(U1 / N2, 2), round(U2 * 2, 1)], solution: t(`U₂ / U₁ = N₂ / N₁ ⇒ U₂ = ${U1}·${N2} / ${N1} = ${n(U2)} В`, `U₂ = U₁N₂/N₁ = ${U2} V`) };
     },
   },
   {
@@ -701,7 +708,7 @@ export const PROBLEMS: ProblemGen[] = [
     make: (r) => {
       const m = pick(r, [{ n: 1.33, ru: 'воде', en: 'water' }, { n: 1.5, ru: 'стекле', en: 'glass' }, { n: 2.42, ru: 'алмазе', en: 'diamond' }, { n: 1.2, ru: 'среде с n = 1,2', en: 'a medium with n = 1.2' }]);
       const v = Math.round(300 / m.n);
-      return { prompt: t(`Показатель преломления равен ${n(m.n)}. С какой скоростью свет идёт в ${m.ru}? (c = 300 тыс. км/с)`, `The refractive index is ${m.n}. How fast does light travel in ${m.en}? (c = 300 thousand km/s)`), answer: v, unit: t('тыс. км/с', 'thousand km/s'), digits: 0, wrong: [Math.round(300 * m.n), 300, Math.round(300 - m.n * 100)], solution: t(`n = c / v ⇒ v = c / n = 300 / ${n(m.n)} ≈ ${v} тыс. км/с`, `v = c/n ≈ ${v} thousand km/s`) };
+      return { scene: { id: 'refract', n: { n: m.n } }, prompt: t(`Показатель преломления равен ${n(m.n)}. С какой скоростью свет идёт в ${m.ru}? (c = 300 тыс. км/с)`, `The refractive index is ${m.n}. How fast does light travel in ${m.en}? (c = 300 thousand km/s)`), answer: v, unit: t('тыс. км/с', 'thousand km/s'), digits: 0, wrong: [Math.round(300 * m.n), 300, Math.round(300 - m.n * 100)], solution: t(`n = c / v ⇒ v = c / n = 300 / ${n(m.n)} ≈ ${v} тыс. км/с`, `v = c/n ≈ ${v} thousand km/s`) };
     },
   },
   /* ===== exam set: chemistry ===== */
@@ -722,7 +729,7 @@ export const PROBLEMS: ProblemGen[] = [
       const k = pick(r, [0.25, 1, 3]);
       const water = m * k;
       const w2 = round(w1 / (1 + k), 1);
-      return { prompt: t(`К ${m} г ${w1}%-го раствора соли добавили ${water} г воды. Какой стала массовая доля соли?`, `${water} g of water is added to ${m} g of a ${w1}% salt solution. What is the new mass fraction?`), answer: w2, unit: U.pct, digits: 1, wrong: [round(w1 * (1 + k), 1), round((w1 * m) / water, 1), round(w1 - w1 * k, 1)], solution: t(`m(соли) = ${m}·${w1}% = ${(m * w1) / 100} г; m(раствора) = ${m} + ${water} = ${m + water} г; w = ${(m * w1) / 100} / ${m + water} = ${n(w2)}%`, `w = ${(m * w1) / 100} / ${m + water} = ${w2}%`) };
+      return { scene: { id: 'solution', n: { m, w1, add: water } }, prompt: t(`К ${m} г ${w1}%-го раствора соли добавили ${water} г воды. Какой стала массовая доля соли?`, `${water} g of water is added to ${m} g of a ${w1}% salt solution. What is the new mass fraction?`), answer: w2, unit: U.pct, digits: 1, wrong: [round(w1 * (1 + k), 1), round((w1 * m) / water, 1), round(w1 - w1 * k, 1)], solution: t(`m(соли) = ${m}·${w1}% = ${(m * w1) / 100} г; m(раствора) = ${m} + ${water} = ${m + water} г; w = ${(m * w1) / 100} / ${m + water} = ${n(w2)}%`, `w = ${(m * w1) / 100} / ${m + water} = ${w2}%`) };
     },
   },
   {
@@ -1100,6 +1107,17 @@ export function problemQuestion(gen: ProblemGen, seed: number): Question {
   const options = shuffle([right, ...wrong.slice(0, 3)], r);
   return { id: `prob:${gen.id}:${seed}`, topicId: gen.topics[0], prompt: p.prompt, options, correct: options.indexOf(right), explain: p.solution };
 }
+
+/** the generator and the seed behind a calculation question, whose id is prob:<generator id>:<seed> */
+export function problemOf(q: Question): { gen: ProblemGen; seed: number } | null {
+  if (!q.id.startsWith('prob:')) return null;
+  const cut = q.id.lastIndexOf(':');
+  const gen = PROBLEMS.find((g) => g.id === q.id.slice(5, cut));
+  return gen ? { gen, seed: Number(q.id.slice(cut + 1)) } : null;
+}
+
+/** the scene with the same numbers as problemQuestion(gen, seed) has */
+export const sceneOf = (gen: ProblemGen, seed: number): ProblemScene | undefined => gen.make(rng(seed + hashStr(gen.id))).scene;
 
 /** problems for a topic (used inside topic quizzes) */
 export const problemsForTopic = (topicId: string) => PROBLEMS.filter((g) => g.topics.includes(topicId));

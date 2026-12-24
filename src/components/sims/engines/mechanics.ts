@@ -1,4 +1,5 @@
 import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, rrect, seg, SimDef, tag, TAU, text, tx, wobble } from '../kit';
+import { prop, propAt } from '../props';
 
 const G = 9.8;
 
@@ -155,12 +156,14 @@ export const pressure: SimDef = {
       // brick
       const bx = 480 - bw / 2;
       const by = sandY + sink - bh;
-      rrect(ctx, bx, by, bw, bh, 4);
-      ctx.fillStyle = '#B5552B';
-      ctx.fill();
-      ctx.strokeStyle = '#7A3A1C';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      if (!prop(ctx, 'brick', bx, by, bw, bh)) {
+        rrect(ctx, bx, by, bw, bh, 4);
+        ctx.fillStyle = '#B5552B';
+        ctx.fill();
+        ctx.strokeStyle = '#7A3A1C';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
       f.hitRect(info('Брусок', 'Brick', 'Его вес F = mg не меняется — меняется только площадь опоры S.', 'Its weight F = mg stays the same; only the contact area S changes.'), bx, by, bw, bh);
       arrow(ctx, 480, by + bh / 2, 480, by + bh / 2 + 70, { color: C.amber, width: 3 });
       tag(ctx, `F = ${(p.m * G).toFixed(0)} ${L('Н', 'N')}`, 480 + 60, by + bh / 2 + 50, { color: C.amber });
@@ -396,7 +399,7 @@ export const workPower: SimDef = {
       : [
           { t: 0, label: tx('Простой механизм', 'Simple machine'), text: tx('Груз 10 кг втаскивают на высоту 1 м по наклонной плоскости.', 'A 10 kg load is pulled up a 1 m height along a ramp.') },
           { t: 2, label: tx('Выигрыш в силе', 'Less force'), text: tx('Тянуть легче, чем поднимать вертикально, но путь длиннее: выигрыша в работе нет («золотое правило механики»).', 'Pulling is easier than lifting straight up, but the path is longer: there’s no gain in work (the golden rule of mechanics).') },
-          { t: 7, label: tx('КПД', 'Efficiency'), text: tx('Часть работы уходит на трение. КПД η = A_полезная / A_затраченная · 100% всегда меньше 100%.', 'Some work is lost to friction. Efficiency η = useful work / total work × 100% is always under 100%.') },
+          { t: 7, label: tx('КПД', 'Efficiency'), text: tx('С трением часть работы уходит в тепло. КПД — это полезная работа, делённая на затраченную. В жизни он всегда меньше 100%.', 'With friction some work turns to heat. Efficiency is useful work divided by total work. In real life it is always under 100%.') },
         ],
   metrics: ({ t, p, mode }) => {
     if (mode === 'lift') {
@@ -424,20 +427,24 @@ export const workPower: SimDef = {
       const gy = 470;
       ground(ctx, gy, w);
       // crane
-      ctx.fillStyle = '#F5A524';
-      ctx.fillRect(170, 70, 22, gy - 70);
-      for (let y = 80; y < gy; y += 30) line(ctx, [[170, y], [192, y + 30]], '#B97A10', 2);
-      ctx.fillRect(120, 64, 420, 16);
-      ctx.fillStyle = '#3A3D45';
-      ctx.fillRect(120, 80, 50, 40);
+      if (!prop(ctx, 'crane', 120, 64, 420, gy - 64)) {
+        ctx.fillStyle = '#F5A524';
+        ctx.fillRect(170, 70, 22, gy - 70);
+        for (let y = 80; y < gy; y += 30) line(ctx, [[170, y], [192, y + 30]], '#B97A10', 2);
+        ctx.fillRect(120, 64, 420, 16);
+        ctx.fillStyle = '#3A3D45';
+        ctx.fillRect(120, 80, 50, 40);
+      }
       f.hitRect(info('Кран', 'Crane', 'Двигатель крана совершает работу, поднимая груз. Его мощность — работа за секунду.', 'The crane’s motor does work lifting the load. Its power is the work per second.'), 120, 64, 420, 56);
       const scale = 32;
       const ly = gy - 40 - 10 * scale * k;
       line(ctx, [[460, 80], [460, ly - 30]], '#B5B8C0', 2);
       const lw = 40 + p.m / 10;
-      rrect(ctx, 460 - lw / 2, ly - 30, lw, 60, 6);
-      ctx.fillStyle = '#4A6FA5';
-      ctx.fill();
+      if (!prop(ctx, 'crate_blue', 460 - lw / 2, ly - 30, lw, 60)) {
+        rrect(ctx, 460 - lw / 2, ly - 30, lw, 60, 6);
+        ctx.fillStyle = '#4A6FA5';
+        ctx.fill();
+      }
       text(ctx, `${p.m} ${L('кг', 'kg')}`, 460, ly, { size: 13, color: C.white });
       f.hitRect(info('Груз', 'Load', `Вес ${(p.m * G).toFixed(0)} Н. Чтобы поднять его на 10 м, нужно совершить работу ${(p.m * G * 10 / 1000).toFixed(1)} кДж.`, `Weight ${(p.m * G).toFixed(0)} N. Lifting it 10 m takes ${(p.m * G * 10 / 1000).toFixed(1)} kJ of work.`), 460 - lw / 2, ly - 30, lw, 60);
       arrow(ctx, 520, ly + 10, 520, ly - 50, { color: C.green, width: 3 });
@@ -484,9 +491,11 @@ export const workPower: SimDef = {
     ctx.save();
     ctx.translate(bx, by);
     ctx.rotate(-a);
-    rrect(ctx, -26, -44, 52, 44, 5);
-    ctx.fillStyle = '#4A6FA5';
-    ctx.fill();
+    if (!prop(ctx, 'crate_blue', -28, -47, 56, 47)) {
+      rrect(ctx, -26, -44, 52, 44, 5);
+      ctx.fillStyle = '#4A6FA5';
+      ctx.fill();
+    }
     text(ctx, L('10 кг', '10 kg'), 0, -22, { size: 12, color: C.white });
     arrow(ctx, 30, -22, 30 + r.F * 0.9, -22, { color: C.green, width: 3 });
     if (p.mu > 0) arrow(ctx, -30, -4, -30 - r.Ff * 0.9, -4, { color: C.red, width: 2.5 });
@@ -505,7 +514,7 @@ export const workPower: SimDef = {
       { label: L('затраченная', 'total'), v: r.Az * k, c: C.amber },
     ];
     bars.forEach((b, i) => {
-      const bx2 = 680 + i * 120;
+      const bx2 = 730 + i * 115;
       rrect(ctx, bx2, 80, 70, 200, 8);
       ctx.fillStyle = C.panel;
       ctx.fill();
@@ -516,11 +525,11 @@ export const workPower: SimDef = {
       text(ctx, b.label, bx2 + 35, 296, { size: 12, color: C.dim });
       text(ctx, `${b.v.toFixed(0)} ${L('Дж', 'J')}`, bx2 + 35, 66, { size: 12, mono: true });
     });
-    tag(ctx, `η = ${(r.eta * 100).toFixed(0)}%`, 775, 330, { color: r.eta > 0.7 ? C.green : C.red, size: 15 });
+    tag(ctx, `η = ${(r.eta * 100).toFixed(0)}%`, 822, 330, { color: r.eta > 0.7 ? C.green : C.red, size: 15 });
   },
 };
 
-function incline(p: Record<string, number>) {
+export function incline(p: Record<string, number>) {
   const a = (p.angle * Math.PI) / 180;
   const m = 10;
   const Fg = m * G * Math.sin(a);
@@ -566,7 +575,7 @@ export const equilibrium: SimDef = {
         { cx: 790, label: L('безразличное', 'neutral'), color: C.amber },
       ];
       // bowl
-      const bowl = (x: number) => 330 + ((x - 170) / 110) ** 2 * 60;
+      const bowl = (x: number) => 400 - ((x - 170) / 110) ** 2 * 70;
       const hill = (x: number) => 330 - Math.max(0, 1 - ((x - 480) / 120) ** 2) * 80 + 80;
       ctx.strokeStyle = '#4A4D55';
       ctx.lineWidth = 4;
@@ -575,20 +584,20 @@ export const equilibrium: SimDef = {
       line(ctx, [[680, 410], [900, 410]], '#6B6F78', 4);
       // stable: damped oscillation
       const s1 = t < 2 ? 0 : Math.sin((t - 2) * 3) * Math.exp(-(t - 2) * 0.5) * 60;
-      ball(ctx, 170 + s1, bowl(170 + s1) - 18, 16, C.green);
+      if (!propAt(ctx, 'ball_green', 170 + s1, bowl(170 + s1) - 18, 36, 36, s1 / 18)) ball(ctx, 170 + s1, bowl(170 + s1) - 18, 16, C.green);
       // unstable: rolls away accelerating
       const d = t < 2 ? 0 : Math.min(260, 4 * (Math.exp((t - 2) * 1.1) - 1));
       const ux = 480 + d;
-      ball(ctx, Math.min(ux, 700), (ux < 600 ? hill(ux) : 410) - 18, 16, C.red);
+      if (!propAt(ctx, 'ball_red', Math.min(ux, 606), (ux < 600 ? hill(ux) : 410) - 18, 36, 36, Math.min(d, 126) / 18)) ball(ctx, Math.min(ux, 606), (ux < 600 ? hill(ux) : 410) - 18, 16, C.red);
       // neutral: moves a bit and stops
       const nx = 790 + (t < 2 ? 0 : 50 * (1 - Math.exp(-(t - 2) * 1.5)));
-      ball(ctx, nx, 410 - 18, 16, C.amber);
+      if (!propAt(ctx, 'ball_amber', nx, 410 - 18, 36, 36, (nx - 790) / 18)) ball(ctx, nx, 410 - 18, 16, C.amber);
       cols.forEach((c, i) => {
         tag(ctx, c.label, c.cx, 470, { color: c.color, size: 13 });
         if (t > 2 && t < 2.6) arrow(ctx, c.cx - 50, [bowl(170), hill(480), 410][i] - 60, c.cx - 10, [bowl(170), hill(480), 410][i] - 60, { color: C.text, width: 2 });
       });
       f.hit(info('Устойчивое равновесие', 'Stable balance', 'При отклонении возникает сила, возвращающая тело назад. Центр тяжести в самой низкой точке.', 'When nudged, a force pulls the body back. Its centre of gravity is at the lowest point.'), 170 + s1, bowl(170 + s1) - 18, 18);
-      f.hit(info('Неустойчивое равновесие', 'Unstable balance', 'Малейшее отклонение — и тело уходит всё дальше. Центр тяжести в самой высокой точке.', 'The slightest nudge and the body moves further away. Its centre of gravity is at the highest point.'), Math.min(ux, 700), (ux < 600 ? hill(ux) : 410) - 18, 18);
+      f.hit(info('Неустойчивое равновесие', 'Unstable balance', 'Малейшее отклонение — и тело уходит всё дальше. Центр тяжести в самой высокой точке.', 'The slightest nudge and the body moves further away. Its centre of gravity is at the highest point.'), Math.min(ux, 606), (ux < 600 ? hill(ux) : 410) - 18, 18);
       f.hit(info('Безразличное равновесие', 'Neutral balance', 'В любом новом положении тело снова в равновесии: высота центра тяжести не меняется.', 'In any new position the body is still balanced: the height of its centre of gravity doesn’t change.'), nx, 392, 18);
       return;
     }
@@ -609,12 +618,14 @@ export const equilibrium: SimDef = {
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.rotate(ang);
-    rrect(ctx, -bw, -bh, bw, bh, 6);
-    ctx.fillStyle = '#4A6FA5';
-    ctx.fill();
-    ctx.strokeStyle = '#7FA0D0';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (!prop(ctx, 'cabinet', -bw, -bh, bw, bh)) {
+      rrect(ctx, -bw, -bh, bw, bh, 6);
+      ctx.fillStyle = '#4A6FA5';
+      ctx.fill();
+      ctx.strokeStyle = '#7FA0D0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.restore();
     // centre of gravity
     const cgx = pivotX + Math.cos(ang) * (-bw / 2) - Math.sin(ang) * (-bh / 2);
@@ -633,7 +644,7 @@ export const equilibrium: SimDef = {
 
 /* ---------- weight and weightlessness ---------- */
 
-const elevatorAcc = (t: number) => (t < 2 ? 0 : t < 4 ? 2.5 : t < 7 ? 0 : t < 9 ? -2.5 : t < 10 ? 0 : t < 13 ? -G : 0);
+export const elevatorAcc = (t: number) => (t < 2 ? 0 : t < 4 ? 2.5 : t < 7 ? 0 : t < 9 ? -2.5 : t < 10 ? 0 : t < 13 ? -G : 0);
 
 export const weight: SimDef = {
   id: 'weight',
@@ -668,14 +679,17 @@ export const weight: SimDef = {
     ctx.stroke();
     // cab position: integrate roughly for display (piecewise)
     const pos = cabPos(t);
-    const cy = 340 - pos * 22;
+    const [lo, hi] = cabRange();
+    const cy = 430 - ((pos - lo) / (hi - lo)) * 285; // stays inside the shaft
     if (t < 10) line(ctx, [[280, 20], [280, cy - 120]], '#8C8F98', 2);
-    rrect(ctx, 180, cy - 120, 200, 210, 8);
-    ctx.fillStyle = '#23262C';
-    ctx.fill();
-    ctx.strokeStyle = '#4A4D55';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (!prop(ctx, 'lift_cab', 180, cy - 120, 200, 210)) {
+      rrect(ctx, 180, cy - 120, 200, 210, 8);
+      ctx.fillStyle = '#23262C';
+      ctx.fill();
+      ctx.strokeStyle = '#4A4D55';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     f.hitRect(info('Кабина лифта', 'Lift cab', 'Движется с ускорением a. Вес зависит от ускорения, а не от скорости.', 'Moves with acceleration a. Weight depends on acceleration, not speed.'), 180, cy - 120, 200, 40);
     // person (floats in free fall)
     const float = t > 10 && t < 13 ? Math.sin((t - 10) * 1.2) * 14 + 12 : 0;
@@ -684,20 +698,24 @@ export const weight: SimDef = {
     ctx.save();
     ctx.translate(280, py);
     ctx.scale(1, squash);
-    circle(ctx, 0, -120, 14, '#E8C4A0');
-    rrect(ctx, -16, -104, 32, 56, 10);
-    ctx.fillStyle = '#5B8CFF';
-    ctx.fill();
-    line(ctx, [[-8, -48], [-10, -2]], '#3A4A6A', 7);
-    line(ctx, [[8, -48], [10, -2]], '#3A4A6A', 7);
-    line(ctx, [[-16, -96], [-28, -64 - (float ? 30 : 0)]], '#5B8CFF', 6);
-    line(ctx, [[16, -96], [28, -64 - (float ? 30 : 0)]], '#5B8CFF', 6);
+    if (!prop(ctx, float ? 'person_float' : 'person', -50, -160, 100, 162)) {
+      circle(ctx, 0, -120, 14, '#E8C4A0');
+      rrect(ctx, -16, -104, 32, 56, 10);
+      ctx.fillStyle = '#5B8CFF';
+      ctx.fill();
+      line(ctx, [[-8, -48], [-10, -2]], '#3A4A6A', 7);
+      line(ctx, [[8, -48], [10, -2]], '#3A4A6A', 7);
+      line(ctx, [[-16, -96], [-28, -64 - (float ? 30 : 0)]], '#5B8CFF', 6);
+      line(ctx, [[16, -96], [28, -64 - (float ? 30 : 0)]], '#5B8CFF', 6);
+    }
     ctx.restore();
     f.hit(info('Человек', 'Person', `Масса ${p.m} кг не меняется никогда. Меняется вес — сила давления на опору.`, `Mass ${p.m} kg never changes. What changes is weight, the force on the support.`), 280, py - 80, 40);
     // scale
-    rrect(ctx, 240, cy + 72, 80, 14, 4);
-    ctx.fillStyle = '#B5B8C0';
-    ctx.fill();
+    if (!prop(ctx, 'scale', 240, cy + 70, 80, 14)) {
+      rrect(ctx, 240, cy + 72, 80, 14, 4);
+      ctx.fillStyle = '#B5B8C0';
+      ctx.fill();
+    }
     f.hitRect(info('Весы', 'Scale', 'Показывают вес — силу, с которой тело давит на них.', 'They show weight, the force the body presses on them with.'), 240, cy + 72, 80, 14);
     tag(ctx, `${P.toFixed(0)} ${L('Н', 'N')}`, 280, cy + 104, { color: P < 1 ? C.cyan : C.text, size: 13 });
     // acceleration arrow
@@ -715,7 +733,16 @@ export const weight: SimDef = {
   },
 };
 
-function cabPos(t: number) {
+let range: [number, number] | null = null;
+export function cabRange() {
+  if (!range) {
+    const xs = Array.from({ length: 141 }, (_, i) => cabPos(i / 10));
+    range = [Math.min(...xs), Math.max(...xs)];
+  }
+  return range;
+}
+
+export function cabPos(t: number) {
   // displacement for display only (m)
   let v = 0;
   let x = 0;
@@ -730,6 +757,35 @@ function cabPos(t: number) {
 }
 
 /* ---------- inertia ---------- */
+
+/** Where the cart and the block are after t seconds, in px of the stage (g = 400 px/s²).
+    The only horizontal force on the block is friction; past the edge of its support it falls and slides on the floor. */
+export function inertiaAt(stop: boolean, t: number, mu: number) {
+  const dt = 0.01;
+  let cart = 60;
+  let cv = stop ? 160 : 0;
+  let block = cart;
+  let bv = cv;
+  let drop = 0;
+  let fall = 0;
+  let onCart = true;
+  const n = Math.round(t / dt);
+  for (let i = 0; i < n; i++) {
+    const s = i * dt;
+    if (stop) cv = s < 3 ? 160 : 0;
+    else if (s >= 2) cv = s < 2.8 ? cv + 300 * dt : Math.max(0, cv - 100 * dt);
+    const c = 105 + block - cart; // centre of the block from the back of the cart
+    if (c < -25 || c > (stop ? 265 : 235)) onCart = false;
+    if (onCart) bv += clamp(cv - bv, -mu * 400 * dt, mu * 400 * dt);
+    else if (drop < 70) {
+      fall += 400 * dt;
+      drop = Math.min(70, drop + fall * dt);
+    } else bv -= clamp(bv, -300 * dt, 300 * dt);
+    block += bv * dt;
+    cart += cv * dt;
+  }
+  return { cart, rel: block - cart, drop, v: bv, slip: onCart ? bv - cv : drop < 70 ? 0 : bv };
+}
 
 export const inertia: SimDef = {
   id: 'inertia',
@@ -758,45 +814,38 @@ export const inertia: SimDef = {
     backdrop(ctx, w, h);
     const gy = 400;
     ground(ctx, gy, w);
-    const v0 = 160; // px/s
-    let cartX: number;
-    let blockRel: number; // block offset on the cart (px)
-    const decel = p.mu * 400;
+    const { cart: cartX, rel, drop } = inertiaAt(mode === 'stop', t, p.mu);
     if (mode === 'stop') {
-      const tc = 3;
-      cartX = 100 + v0 * Math.min(t, tc);
-      const ts = Math.max(0, t - tc);
-      const tStop = v0 / decel;
-      const s = ts < tStop ? v0 * ts - 0.5 * decel * ts * ts : (v0 * v0) / (2 * decel);
-      blockRel = s;
-      rrect(ctx, 100 + v0 * tc + 210, gy - 160, 30, 160, 4);
-      ctx.fillStyle = '#4A4D55';
-      ctx.fill();
-      f.hitRect(info('Стена', 'Wall', 'Действует только на тележку — останавливает её.', 'Acts only on the cart and stops it.'), 100 + v0 * tc + 210, gy - 160, 30, 160);
-    } else {
-      const tc = 2;
-      const acc = 300;
-      const ts = Math.max(0, t - tc);
-      cartX = 120 + 0.5 * acc * ts * ts * (ts < 2.4 ? 1 : 0) + (ts >= 2.4 ? 0.5 * acc * 2.4 * 2.4 + acc * 2.4 * (ts - 2.4) : 0);
-      cartX = Math.min(cartX, 560);
-      // block slips back relative to cart while friction can't keep up
-      const slip = Math.max(0, acc - decel);
-      blockRel = -Math.min(150, 0.5 * slip * Math.min(ts, 1.4) ** 2);
+      // a low wall, level with the cart: it stops the cart and nothing holds the block
+      const wx = 60 + 160 * 3 + 210;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(wx - 6, gy - 70, 42, 70);
+      ctx.clip();
+      if (!prop(ctx, 'wall', wx, gy - 70, 30, 160)) {
+        ctx.fillStyle = '#4A4D55';
+        ctx.fillRect(wx, gy - 70, 30, 70);
+      }
+      ctx.restore();
+      f.hitRect(info('Стена', 'Wall', 'Действует только на тележку — останавливает её.', 'Acts only on the cart and stops it.'), wx, gy - 70, 30, 70);
     }
     // cart
-    rrect(ctx, cartX, gy - 70, 210, 40, 6);
-    ctx.fillStyle = '#F5A524';
-    ctx.fill();
-    circle(ctx, cartX + 40, gy - 18, 18, '#2A2D33', '#8C8F98', 3);
-    circle(ctx, cartX + 170, gy - 18, 18, '#2A2D33', '#8C8F98', 3);
+    if (!(prop(ctx, 'cart', cartX, gy - 70, 210, 40) && [40, 170].every((dx) => propAt(ctx, 'wheel', cartX + dx, gy - 20, 42, 42, cartX / 21)))) {
+      rrect(ctx, cartX, gy - 70, 210, 40, 6);
+      ctx.fillStyle = '#F5A524';
+      ctx.fill();
+      circle(ctx, cartX + 40, gy - 18, 18, '#2A2D33', '#8C8F98', 3);
+      circle(ctx, cartX + 170, gy - 18, 18, '#2A2D33', '#8C8F98', 3);
+    }
     f.hitRect(info('Тележка', 'Cart', 'Её скорость меняют внешние тела: стена или рука.', 'Outside bodies, a wall or a hand, change its speed.'), cartX, gy - 70, 210, 40);
     // block
-    const bx = cartX + 80 + blockRel;
-    const onCart = bx > cartX - 30 && bx < cartX + 190;
-    const by = onCart ? gy - 120 : gy - 120 + Math.min(70, ((bx - cartX - 190) / 40) ** 2 * 10);
-    rrect(ctx, bx, by, 50, 50, 5);
-    ctx.fillStyle = '#5B8CFF';
-    ctx.fill();
+    const bx = cartX + 80 + rel;
+    const by = gy - 120 + drop;
+    if (!prop(ctx, 'crate_wood', bx, by, 50, 50)) {
+      rrect(ctx, bx, by, 50, 50, 5);
+      ctx.fillStyle = '#5B8CFF';
+      ctx.fill();
+    }
     f.hitRect(info('Кубик', 'Block', 'Сохраняет свою скорость по инерции; изменить её может только сила трения о тележку.', 'Keeps its velocity by inertia; only friction with the cart can change it.'), bx, by, 50, 50);
     tag(ctx, L('кубик сохраняет скорость', 'the block keeps its speed'), 480, 80, { color: C.sky });
   },
@@ -804,12 +853,12 @@ export const inertia: SimDef = {
 
 /* ---------- density ---------- */
 
-const MATERIALS = [
-  { name: tx('Пробка', 'Cork'), rho: 240, color: '#C9A06A' },
-  { name: tx('Дерево (сосна)', 'Wood (pine)'), rho: 500, color: '#A0703C' },
-  { name: tx('Лёд', 'Ice'), rho: 900, color: '#BFE3F5' },
-  { name: tx('Алюминий', 'Aluminium'), rho: 2700, color: '#C3C8D0' },
-  { name: tx('Железо', 'Iron'), rho: 7800, color: '#7E848E' },
+export const MATERIALS = [
+  { id: 'cube_cork', name: tx('Пробка', 'Cork'), rho: 240, color: '#C9A06A' },
+  { id: 'cube_pine', name: tx('Дерево (сосна)', 'Wood (pine)'), rho: 500, color: '#A0703C' },
+  { id: 'cube_ice', name: tx('Лёд', 'Ice'), rho: 900, color: '#BFE3F5' },
+  { id: 'cube_aluminium', name: tx('Алюминий', 'Aluminium'), rho: 2700, color: '#C3C8D0' },
+  { id: 'cube_iron', name: tx('Железо', 'Iron'), rho: 7800, color: '#7E848E' },
 ];
 
 export const density: SimDef = {
@@ -864,11 +913,13 @@ export const density: SimDef = {
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      rrect(ctx, x, y, size, size, 6);
-      ctx.fillStyle = m.color;
-      ctx.fill();
-      ctx.strokeStyle = alpha('#000000', 0.3);
-      ctx.stroke();
+      if (!prop(ctx, m.id, x, y, size, size)) {
+        rrect(ctx, x, y, size, size, 6);
+        ctx.fillStyle = m.color;
+        ctx.fill();
+        ctx.strokeStyle = alpha('#000000', 0.3);
+        ctx.stroke();
+      }
       f.hitRect(info(m.name.ru, m.name.en, `ρ = ${m.rho} кг/м³. Масса кубика 1 дм³ = ${(m.rho / 1000).toFixed(2)} кг. ${m.rho > 1000 ? 'Плотнее воды — тонет.' : 'Легче воды — плавает.'}`, `ρ = ${m.rho} kg/m³. A 1 dm³ cube has a mass of ${(m.rho / 1000).toFixed(2)} kg. ${m.rho > 1000 ? 'Denser than water, so it sinks.' : 'Less dense than water, so it floats.'}`), x, y, size, size);
       tag(ctx, m.name[f.lang], x + size / 2, 512, { color: C.text, size: 11.5 });
       if (t > 2.5 && intoWater < 0.5) tag(ctx, `${(m.rho / 1000).toFixed(2)} ${L('кг', 'kg')}`, x + size / 2, y + size + 20, { color: C.amber, size: 12 });
@@ -932,8 +983,8 @@ export const relativeMotion: SimDef = {
       // trees on banks move with the bank
       for (let i = 0; i < 10; i++) {
         const x = ((i * 110 + bank * sc * t) % (w + 110) + w + 110) % (w + 110) - 40;
-        circle(ctx, x, 86, 16, '#2F6B3A');
-        circle(ctx, x + 30, bot + 40, 16, '#2F6B3A');
+        if (!propAt(ctx, 'tree_top', x, 88, 54, 54, i)) circle(ctx, x, 86, 16, '#2F6B3A');
+        if (!propAt(ctx, 'tree_top', x + 30, bot + 40, 60, 60, i * 2 + 1)) circle(ctx, x + 30, bot + 40, 16, '#2F6B3A');
       }
       const crossT = (bot - top - 60) / (p.vb * sc);
       const tt = t % (crossT + 1.5);
@@ -946,13 +997,15 @@ export const relativeMotion: SimDef = {
       line(ctx, pts, alpha(C.amber, 0.7), 2, [6, 5]);
       ctx.save();
       ctx.translate(bx, by);
-      ctx.beginPath();
-      ctx.moveTo(0, -22);
-      ctx.quadraticCurveTo(12, 0, 8, 20);
-      ctx.lineTo(-8, 20);
-      ctx.quadraticCurveTo(-12, 0, 0, -22);
-      ctx.fillStyle = '#E8D7A3';
-      ctx.fill();
+      if (!propAt(ctx, 'boat', 0, 0, 30, 61)) {
+        ctx.beginPath();
+        ctx.moveTo(0, -22);
+        ctx.quadraticCurveTo(12, 0, 8, 20);
+        ctx.lineTo(-8, 20);
+        ctx.quadraticCurveTo(-12, 0, 0, -22);
+        ctx.fillStyle = '#E8D7A3';
+        ctx.fill();
+      }
       ctx.restore();
       f.hit(info('Лодка', 'Boat', `Гребёт со скоростью ${p.vb} м/с относительно воды. Относительно берега: ${Math.hypot(p.vb, p.vr).toFixed(1)} м/с.`, `Rows at ${p.vb} m/s relative to the water. Relative to the bank: ${Math.hypot(p.vb, p.vr).toFixed(1)} m/s.`), bx, by, 22);
       // velocity triangle
@@ -991,12 +1044,14 @@ export const relativeMotion: SimDef = {
       const x = (((i * 80 + shift) % 1120) + 1120) % 1120 - 80;
       line(ctx, [[x, gy + 30], [x + 30, gy + 30]], C.faint, 3);
     }
-    circle(ctx, axleX, gy - R, R, '#23262C', '#8C8F98', 6);
-    for (let k = 0; k < 6; k++) {
-      const a = ang + (k / 6) * TAU;
-      line(ctx, [[axleX, gy - R], [axleX - R * Math.sin(a), gy - R + R * Math.cos(a)]], '#4A4D55', 2);
+    if (!propAt(ctx, 'bike_wheel', axleX, gy - R, R * 2.03, R * 2.03, ang)) {
+      circle(ctx, axleX, gy - R, R, '#23262C', '#8C8F98', 6);
+      for (let k = 0; k < 6; k++) {
+        const a = ang + (k / 6) * TAU;
+        line(ctx, [[axleX, gy - R], [axleX - R * Math.sin(a), gy - R + R * Math.cos(a)]], '#4A4D55', 2);
+      }
+      circle(ctx, axleX, gy - R, 8, '#8C8F98');
     }
-    circle(ctx, axleX, gy - R, 8, '#8C8F98');
     const rx = axleX - R * Math.sin(ang);
     const ry = gy - R + R * Math.cos(ang);
     circle(ctx, rx, ry, 8, C.red);

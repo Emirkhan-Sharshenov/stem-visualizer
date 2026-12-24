@@ -6,6 +6,7 @@ import { Crosshair, Play, RotateCcw, Trash2 } from 'lucide-react';
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 /* A ball thrown at an angle: speed, angle, launch height, gravity of different worlds and air drag. */
 
@@ -322,6 +323,17 @@ export const ProjectileLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           {drag && <p className="text-xs text-ink-3">{L('С воздухом траектория уже не парабола: спуск круче подъёма, а лучший угол меньше 45°.', 'With air the path is no longer a parabola: the fall is steeper and the best angle is below 45°.')}</p>}
         </div>
       </aside>
+      <Missions
+        lang={lang}
+        lab="sandbox-projectile"
+        className="lg:col-span-2"
+        list={[
+            goal('hit', ['Попади в мишень', 'Hit the target'], ['Рассчитай дальность: L = v² sin 2α / g.', 'Work out the range: L = v² sin 2α / g.'], score.hits >= 1),
+            goal('twin', ['Брось на одну дальность под двумя разными углами', 'Reach the same range at two different angles'], ['Углы, дающие в сумме 90°, дают одинаковую дальность: например, 30° и 60°.', 'Angles adding up to 90° give the same range: 30° and 60°, say.'], shots.some((s, i) => shots.some((q, j) => j > i && Math.abs(s.range - q.range) < 0.5 && Math.abs(s.top - q.top) > 1))),
+            goal('moon', ['Продержи мяч в полёте дольше 25 секунд', 'Keep the ball in flight for over 25 seconds'], ['Попробуй Луну и большой угол.', 'Try the Moon and a steep angle.'], shots.some((s) => s.time > 25)),
+            goal('air', ['Сравни бросок в воздухе и без воздуха', 'Compare a throw with and without air'], ['Сделай два броска, включив сопротивление только в одном.', 'Make two throws with drag on in only one of them.'], drag && shots.length >= 2),
+        ]}
+      />
     </div>
   );
 };

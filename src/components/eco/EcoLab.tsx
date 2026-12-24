@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Flame, Pause, Play, Plus, RotateCcw, Target } from 'lucide-react';
 import { BURROWS, DEFAULTS, GH, GW, makeWorld, Params, step, World } from './eco';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 const COL = { grass: '#30A46C', rabbit: '#5B8CFF', fox: '#F76B15' };
@@ -165,6 +167,7 @@ export const EcoLab: React.FC<{ lang: Lang }> = ({ lang }) => {
   const maxKg = Math.max(...levels.map((l) => l.kg), 1);
   const eff1 = w.flow.grassEaten > 0 ? (w.flow.rabbitGot > 0 ? (w.flow.foxGot / w.flow.rabbitGot) * 100 : 0) : 0;
 
+  useScreenDetail('lab', `Экосистема: зайцев около ${Math.round(w.rabbits.length / 20) * 20}, лис около ${Math.round(w.foxes.length / 5) * 5}. Рост травы ${params.grow}, ловкость лис ${params.foxCatch}, нор ${params.burrows}.`);
   return (
     <div className="flex flex-col gap-4">
       <div className="bg-surface border border-line rounded-xl px-4 py-3">
@@ -259,6 +262,15 @@ export const EcoLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-ecosystem"
+        list={[
+            goal('boom', ['Дождись вспышки численности: больше 600 зайцев', 'Wait for an outbreak of over 600 rabbits'], ['Помогут дожди, норы и неуклюжие лисы.', 'Rain, burrows and clumsy foxes help.'], w.rabbits.length > 600),
+            goal('crash', ['Поймай момент, когда лис больше, чем зайцев', 'Catch the moment when foxes outnumber rabbits'], ['Пик хищников всегда запаздывает за пиком добычи.', 'Predators always peak after their prey.'], w.foxes.length > w.rabbits.length && w.foxes.length > 10),
+            goal('nofox', ['Оставь экосистему без лис', 'Leave the ecosystem without foxes'], ['Лисы вымирают, если им не хватает добычи. Можно устроить отстрел.', 'Foxes die out when prey is short. Hunting works too.'], w.foxes.length === 0),
+        ]}
+      />
     </div>
   );
 };

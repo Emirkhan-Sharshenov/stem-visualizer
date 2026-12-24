@@ -1,4 +1,5 @@
 import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, mixColor, rrect, SimDef, Stage, tag, TAU, text, tx, wobble } from '../kit';
+import { prop, propAt } from '../props';
 
 /* ================= cell division ================= */
 
@@ -506,6 +507,7 @@ export const ecosystem: SimDef = {
       for (let i = 0; i < nh; i++) {
         const x = 50 + hash(i, 1) * 360 + wobble(i, t, 1.2) * 8;
         const y = 60 + hash(i, 2) * 420 + wobble(i + 5, t, 1.2) * 8;
+        if (propAt(ctx, 'hare', x, y, 30, 30)) continue;
         ball(ctx, x, y, 6, '#C9B48A');
         circle(ctx, x - 2, y - 7, 2.5, '#C9B48A');
         circle(ctx, x + 2, y - 7, 2.5, '#C9B48A');
@@ -513,7 +515,7 @@ export const ecosystem: SimDef = {
       for (let i = 0; i < nl; i++) {
         const x = 50 + hash(i, 7) * 360 + wobble(i + 30, t, 1.6) * 14;
         const y = 60 + hash(i, 8) * 420 + wobble(i + 40, t, 1.6) * 14;
-        ball(ctx, x, y, 9, '#D9733B');
+        if (!propAt(ctx, 'lynx', x, y, 44, 44)) ball(ctx, x, y, 9, '#D9733B');
       }
       f.hit(info('Зайцы', 'Hares', 'Жертвы: быстро размножаются, их численность ограничивают хищники и корм.', 'The prey: they breed fast and are held back by predators and food.'), 230, 270, 60);
       chart(ctx, {
@@ -627,7 +629,9 @@ export const ecosystem: SimDef = {
           const s = (t * 0.4 + k / 3) % 1;
           circle(ctx, lerp(x1 + off, x2 + off, s), lerp(y1 + (y2 > y1 ? 40 : -40), y2 + (y2 > y1 ? -40 : 40), s), 3.5, fl.color);
         }
-        tag(ctx, fl.label, (x1 + x2) / 2 + off + 20, (y1 + y2) / 2, { color: fl.color, size: 10.5 });
+        // labels of neighbouring arrows sit at different heights
+        const at = fl.to === 'air' ? 0.28 : fl.from === 'air' ? 0.42 : 0.5;
+        tag(ctx, fl.label, lerp(x1, x2, at) + off + 20, lerp(y1, y2, at), { color: fl.color, size: 10.5 });
         ctx.globalAlpha = 1;
       });
       const names: Record<keyof typeof nodes, [string, string]> = {
@@ -682,17 +686,19 @@ export const ecosystem: SimDef = {
     ctx.save();
     ctx.translate(fx, fy);
     ctx.scale(dir, a < 0.1 ? -1 : 1);
-    ctx.fillStyle = '#F5A524';
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 34, 16, 0, 0, TAU);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-28, 0);
-    ctx.lineTo(-52, -16);
-    ctx.lineTo(-52, 16);
-    ctx.closePath();
-    ctx.fill();
-    circle(ctx, 18, -4, 3.5, '#111214');
+    if (!propAt(ctx, 'fish', -8, 0, 104, 61)) {
+      ctx.fillStyle = '#F5A524';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 16, 0, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-28, 0);
+      ctx.lineTo(-52, -16);
+      ctx.lineTo(-52, 16);
+      ctx.closePath();
+      ctx.fill();
+      circle(ctx, 18, -4, 3.5, '#111214');
+    }
     ctx.restore();
     f.hit(info('Рыба', 'Fish', 'Холоднокровное животное: температура воды напрямую влияет на скорость обмена веществ.', 'A cold-blooded animal: water temperature directly sets its metabolic rate.'), fx, fy, 30);
     tag(ctx, a > 0.6 ? L('оптимум — активна', 'optimum: active') : a > 0.1 ? L('угнетение', 'stressed') : L('за пределом выносливости', 'beyond tolerance'), 210, 90, { color: a > 0.6 ? C.green : a > 0.1 ? C.amber : C.red });

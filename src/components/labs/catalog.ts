@@ -1,3 +1,4 @@
+import { HAS_3D } from '../sims/three/keys';
 import type { StemCategory } from '../../types/stem';
 import { SimRef, Topic, TOPICS } from '../../data/curriculum';
 import { SIMS, SimId } from '../sims/registry';
@@ -87,7 +88,7 @@ export function buildCatalog(): LabItem[] {
       const def = SIMS[s.process as SimId];
       const mode = s.mode ?? def.modes?.[0]?.id;
       const m = def.modes?.find((x) => x.id === mode);
-      add(`p:${s.process}:${mode ?? ''}`, () => ({ key: `p:${s.process}:${mode ?? ''}`, kind: 'process', title: m && (def.modes?.length ?? 0) > 1 ? m.label : def.title, subtitle: m && (def.modes?.length ?? 0) > 1 ? def.title : undefined, sim: { process: s.process, mode }, is3d: false }), t);
+      add(`p:${s.process}:${mode ?? ''}`, () => ({ key: `p:${s.process}:${mode ?? ''}`, kind: 'process', title: m && (def.modes?.length ?? 0) > 1 ? m.label : def.title, subtitle: m && (def.modes?.length ?? 0) > 1 ? def.title : undefined, sim: { process: s.process, mode }, is3d: HAS_3D.has(`${s.process}:${mode ?? 'default'}`) }), t);
     } else if ('model' in s) {
       add(`m:${s.model}`, () => ({ key: `m:${s.model}`, kind: 'model', title: MODELS[s.model].title, subtitle: { ru: '3D-модель', en: '3D model' }, sim: { model: s.model }, is3d: true }), t);
     } else if ('molecules' in s) {

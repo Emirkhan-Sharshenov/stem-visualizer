@@ -49,6 +49,8 @@ export interface Progress {
   marathonBest: number;
   /** best score in each game */
   games?: Record<string, number>;
+  /** lab goals reached, `<lab>/<goal>` → when */
+  goals?: Record<string, number>;
   /** ORT main-test runs by section and kind of task */
   ort?: OrtBreakdown[];
   /** last change, used to merge with the cloud copy */
@@ -69,7 +71,7 @@ const DAY = 86400000;
 const MAX_MISTAKES = 150;
 
 /** points for each kind of work (the server caps a day at 2000) */
-export const XP = { problem: 10, review: 8, prediction: 5, topic: 10, quizPass: 15, perQuizAnswer: 2, perTestAnswer: 2, perDailyAnswer: 5, daily: 5, perMarathon: 2 };
+export const XP = { problem: 10, review: 8, prediction: 5, topic: 10, quizPass: 15, perQuizAnswer: 2, perTestAnswer: 2, perDailyAnswer: 5, daily: 5, perMarathon: 2, goal: 4 };
 
 const KEY = 'stemProgress';
 const EMPTY: Progress = { completed: {}, quiz: {}, predictions: {}, bestStreak: 0, currentStreak: 0, labs: {}, days: [], tests: [], daily: {}, problems: {}, xp: 0, mistakes: {}, marathonBest: 0, updatedAt: 0 };
@@ -142,6 +144,11 @@ export const progress = {
   },
   recordLab(key: string) {
     commit(withDay({ ...state, labs: { ...state.labs, [key]: (state.labs[key] ?? 0) + 1 } }));
+  },
+  /** a goal in a simulation: counted and rewarded once */
+  recordGoal(id: string) {
+    if (state.goals?.[id]) return;
+    commit(award(withDay({ ...state, goals: { ...(state.goals ?? {}), [id]: Date.now() } }), XP.goal, 'lab'));
   },
   recordOrt(b: OrtBreakdown) {
     commit({ ...state, ort: [...(state.ort ?? []), b].slice(-60) });
@@ -305,6 +312,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     mistakes,
     xp: Math.max(a.xp ?? 0, b.xp ?? 0),
     marathonBest: Math.max(a.marathonBest ?? 0, b.marathonBest ?? 0),
+    goals: { ...(b.goals ?? {}), ...(a.goals ?? {}) },
     games: Object.fromEntries([...new Set([...Object.keys(a.games ?? {}), ...Object.keys(b.games ?? {})])].map((k) => [k, Math.max(a.games?.[k] ?? 0, b.games?.[k] ?? 0)])),
     days: [...new Set([...a.days, ...b.days])].sort().slice(-400),
     bestStreak: Math.max(a.bestStreak, b.bestStreak),

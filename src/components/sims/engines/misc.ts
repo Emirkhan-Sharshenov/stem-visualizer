@@ -1,4 +1,5 @@
 import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, mixColor, rrect, SimDef, tag, TAU, text, tx, wobble } from '../kit';
+import { prop, propAt } from '../props';
 
 /* ================= everyday physics: measuring, humidity, fuses ================= */
 
@@ -90,11 +91,13 @@ export const everyday: SimDef = {
       ];
       eyes.forEach((e, i) => {
         if (t < 4 + i * 0.5) return;
-        ctx.fillStyle = e.ok ? C.green : C.red;
-        ctx.beginPath();
-        ctx.ellipse(220, e.y, 18, 10, 0, 0, TAU);
-        ctx.fill();
-        circle(ctx, 224, e.y, 5, '#111214');
+        if (!propAt(ctx, 'eye', 218, e.y, 56, 34)) {
+          ctx.fillStyle = e.ok ? C.green : C.red;
+          ctx.beginPath();
+          ctx.ellipse(220, e.y, 18, 10, 0, 0, TAU);
+          ctx.fill();
+          circle(ctx, 224, e.y, 5, '#111214');
+        }
         line(ctx, [[240, e.y], [x0 + 60, ml(fill)]], alpha(e.ok ? C.green : C.red, 0.7), 1.5, [5, 4]);
         tag(ctx, e.ok ? L('верно', 'correct') : L('ошибка', 'error'), 150, e.y, { color: e.ok ? C.green : C.red, size: 11 });
       });
@@ -161,9 +164,11 @@ export const everyday: SimDef = {
     ctx.fill();
     text(ctx, '220 В', 80, 330, { size: 11, color: C.dim });
     // fuse element
-    rrect(ctx, 140, 100, 90, 40, 8);
-    ctx.fillStyle = '#E8E4D8';
-    ctx.fill();
+    if (!prop(ctx, 'fuse', 140, 100, 90, 40)) {
+      rrect(ctx, 140, 100, 90, 40, 8);
+      ctx.fillStyle = '#E8E4D8';
+      ctx.fill();
+    }
     if (blow < 0.5) line(ctx, [[150, 120], [220, 120]], mixColor('#8C8F98', '#FFD60A', blow * 2 + (over ? ease(t, 3, 5) * 0.5 : 0)), 2);
     else {
       line(ctx, [[150, 120], [175, 118]], '#8C8F98', 2);
@@ -171,19 +176,21 @@ export const everyday: SimDef = {
       if (blow < 0.9) for (let k = 0; k < 6; k++) circle(ctx, 185 + (hash(k, Math.floor(t * 20)) - 0.5) * 30, 120 + (hash(k + 3, Math.floor(t * 20)) - 0.5) * 30, 2, C.yellow);
     }
     f.hitRect(info('Предохранитель', 'Fuse', 'Рассчитан на 16 А. При большем токе проволочка плавится и цепь размыкается.', 'Rated 16 A. Above that the wire melts and the circuit opens.'), 140, 100, 90, 40);
-    const names = [L('чайник', 'kettle'), L('утюг', 'iron'), L('обогреватель', 'heater'), L('микроволновка', 'microwave'), L('пылесос', 'vacuum'), L('фен', 'hair dryer')];
+    const names = [L('чайник', 'kettle'), L('утюг', 'iron'), L('обогреватель', 'heater'), L('СВЧ-печь', 'microwave'), L('пылесос', 'vacuum'), L('фен', 'hair dryer')];
     for (let i = 0; i < 6; i++) {
       const x = 300 + i * 100;
       const active = i < p.load;
       line(ctx, [[x, 120], [x, 230]], active ? '#B5B8C0' : '#3A3D45', 3);
       line(ctx, [[x, 330], [x, 420]], active ? '#B5B8C0' : '#3A3D45', 3);
-      rrect(ctx, x - 40, 230, 80, 100, 10);
-      ctx.fillStyle = active && on ? alpha(C.amber, 0.25) : C.panel;
-      ctx.fill();
+      if (!device(ctx, i, x, active)) {
+        rrect(ctx, x - 46, 230, 92, 100, 10);
+        ctx.fillStyle = active && on ? alpha(C.amber, 0.25) : C.panel;
+        ctx.fill();
+      }
       ctx.strokeStyle = active && on ? C.amber : C.line;
       ctx.lineWidth = 2;
       ctx.stroke();
-      text(ctx, names[i], x, 280, { size: 11.5, color: active ? C.text : C.faint });
+      text(ctx, names[i], x, 318, { size: 11, color: active ? C.text : C.faint });
       if (active && on) for (let k = 0; k < 3; k++) circle(ctx, x, lerp(130, 225, ((t * 0.8 + k / 3) % 1)), 3, C.cyan);
     }
     if (over && t > 3 && t < 5.5) tag(ctx, L('провода перегреваются!', 'wires overheating!'), 500, 70, { color: C.red, size: 13 });
@@ -191,6 +198,20 @@ export const everyday: SimDef = {
     tag(ctx, `I = ${p.load} × 4,5 = ${I.toFixed(1)} ${L('А', 'A')}`, 500, 480, { color: over ? C.red : C.green, size: 14 });
   },
 };
+
+const DEVICES = ['kettle', 'iron', 'heater', 'microwave', 'vacuum', 'hairdryer'];
+/** the frame of a socket and the appliance in it, dimmed while it is unplugged */
+function device(ctx: CanvasRenderingContext2D, i: number, x: number, active: boolean) {
+  rrect(ctx, x - 46, 230, 92, 100, 10);
+  ctx.fillStyle = C.panel;
+  ctx.fill();
+  ctx.save();
+  ctx.globalAlpha = active ? 1 : 0.35;
+  const ok = propAt(ctx, DEVICES[i], x, 270, 76, 76);
+  ctx.restore();
+  rrect(ctx, x - 46, 230, 92, 100, 10);
+  return ok;
+}
 
 function dewPoint(T: number, rh: number) {
   const a = 17.27;

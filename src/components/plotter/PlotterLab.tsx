@@ -6,6 +6,7 @@ import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { compile, Fn } from './expr';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 /* Graph plotter: type any formula in x, move the a, b, c sliders, see zeros, extrema and intersections. */
 
@@ -318,6 +319,17 @@ export const PlotterLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           {L('Можно писать как в тетради: 2x, x², 3(x+1), sin x, √x, |x|, e^x, ln x, π.', 'Write as in a notebook: 2x, x², 3(x+1), sin x, √x, |x|, e^x, ln x, π.')}
         </p>
       </aside>
+      <Missions
+        lang={lang}
+        lab="sandbox-plotter"
+        className="lg:col-span-2"
+        list={[
+            goal('noroot', ['Подними график так, чтобы корней не осталось', 'Lift the graph until it has no roots'], ['У параболы a·x² + b·x + c это бывает при отрицательном дискриминанте.', 'For a·x² + b·x + c this happens when the discriminant is negative.'], !!facts && facts.zs.length === 0 && facts.ex.length > 0),
+            goal('max', ['Получи график с максимумом', 'Get a graph with a maximum'], ['Переверни параболу: a должно быть меньше нуля.', 'Flip the parabola: a has to be negative.'], !!facts && facts.ex.some((e) => e.kind === 'max')),
+            goal('cross', ['Найди хотя бы две точки пересечения двух графиков', 'Find at least two points where two graphs meet'], ['Включи вторую функцию, например прямую a*x + b.', 'Turn on a second function, such as the line a*x + b.'], !!facts && facts.cross.length >= 2),
+            goal('five', ['Проведи график через точку (0; 5)', 'Pass the graph through (0, 5)'], ['При x = 0 от формулы остаётся только c.', 'At x = 0 only c is left of the formula.'], !!facts && Math.abs(facts.y0 - 5) < 0.01),
+        ]}
+      />
     </div>
   );
 };

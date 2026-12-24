@@ -1,4 +1,5 @@
 import { alpha, backdrop, ball, C, circle, clamp, ease, info, lerp, line, rrect, SimDef, spectrumColor, tag, TAU, text, tx } from '../kit';
+import { prop, propAt } from '../props';
 
 /* ---------- straight-line propagation: shadows and eclipses ---------- */
 
@@ -90,7 +91,7 @@ export const shadows: SimDef = {
         if (shade > 0.5) tag(ctx, L('тень', 'shadow'), sc - 16, oy, { color: C.text, align: 'right' });
       }
       f.hitRect(info('Экран', 'Screen', 'Размер тени зависит от расстояний: чем ближе предмет к источнику, тем больше тень.', 'The shadow’s size depends on the distances: the closer the object to the source, the bigger the shadow.'), sc, 40, 14, 460);
-      ball(ctx, ox, oy, r, '#5A5D66');
+      if (!propAt(ctx, 'ball_metal', ox, oy, r * 2.03, r * 2.03)) ball(ctx, ox, oy, r, '#5A5D66');
       f.hit(info('Непрозрачный шар', 'Opaque ball', 'Не пропускает свет. Двигай ползунок — и тень изменится.', 'Lets no light through. Move the slider and the shadow changes.'), ox, oy, r);
       return;
     }
@@ -107,11 +108,11 @@ export const shadows: SimDef = {
     ctx.beginPath();
     ctx.arc(sunX, sunY, 150, 0, TAU);
     ctx.fill();
-    ball(ctx, sunX, sunY, 70, '#F5A524');
+    if (!propAt(ctx, 'sun', sunX, sunY, 144, 144)) ball(ctx, sunX, sunY, 70, '#F5A524');
     f.hit(info('Солнце', 'Sun', 'В 400 раз больше Луны и в 400 раз дальше — поэтому на небе они почти одного размера.', '400 times bigger than the Moon and 400 times farther away, so in the sky they look almost the same size.'), sunX, sunY, 70);
     if (!solar) {
       const ex = 560;
-      ball(ctx, ex, 270, 60, '#2F6FB5');
+      if (!propAt(ctx, 'earth', ex, 270, 122, 122)) ball(ctx, ex, 270, 60, '#2F6FB5');
       // Earth's shadow cone
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.beginPath();
@@ -130,14 +131,15 @@ export const shadows: SimDef = {
       f.hit(info('Земля', 'Earth', 'Отбрасывает в космос конус тени длиной ~1,4 млн км.', 'Casts a cone of shadow about 1.4 million km long into space.'), ex, 270, 60);
       const my = lerp(120, 420, k);
       const inShadow = clamp(1 - Math.abs(my - 270) / 40);
-      ball(ctx, 820, my, 22, inShadow > 0.3 ? '#A0482A' : '#C9CDD3');
+      if (!propAt(ctx, 'moon', 820, my, 45, 45)) ball(ctx, 820, my, 22, inShadow > 0.3 ? '#A0482A' : '#C9CDD3');
+      else circle(ctx, 820, my, 22, alpha('#A03A18', 0.75 * inShadow));
       f.hit(info('Луна', 'Moon', 'Светит отражённым солнечным светом. В тени Земли красная из-за света, преломлённого атмосферой.', 'Shines by reflected sunlight. In Earth’s shadow it turns red from light bent through the atmosphere.'), 820, my, 24);
       tag(ctx, L('Солнце — Земля — Луна', 'Sun – Earth – Moon'), 480, 40, { color: C.sky });
       return;
     }
     const mx = 520;
     const my = lerp(150, 390, k);
-    ball(ctx, mx, my, 22, '#8C8F98');
+    if (!propAt(ctx, 'moon', mx, my, 45, 45)) ball(ctx, mx, my, 22, '#8C8F98');
     // Moon shadow cone toward Earth
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
     ctx.beginPath();
@@ -147,7 +149,7 @@ export const shadows: SimDef = {
     ctx.lineTo(mx, my + 22);
     ctx.fill();
     f.hit(info('Луна', 'Moon', 'Закрывает Солнце для той части Земли, куда падает её тень (полоса шириной до ~270 км).', 'Hides the Sun from the part of Earth its shadow falls on, a strip up to ~270 km wide.'), mx, my, 24);
-    ball(ctx, 840, 270, 70, '#2F6FB5');
+    if (!propAt(ctx, 'earth', 840, 270, 142, 142)) ball(ctx, 840, 270, 70, '#2F6FB5');
     const spot = my + (270 - my) * 0.3;
     if (Math.abs(spot - 270) < 66) circle(ctx, 772 + Math.abs(spot - 270) * 0.3, spot, 7, 'rgba(0,0,0,0.85)');
     f.hit(info('Земля', 'Earth', 'Из пятна тени видно полное затмение: днём темнеет и видна солнечная корона.', 'From inside the shadow spot you see a total eclipse: it goes dark by day and the corona appears.'), 840, 270, 70);
@@ -254,7 +256,7 @@ export const waveOptics: SimDef = {
       const sx = 230;
       const s1 = 270 - 40 * p.d;
       const s2 = 270 + 40 * p.d;
-      const lam = 0.06 * p.nm; // px
+      const lam = 0.022 * p.nm; // px, short enough for several fringes to fit on the screen
       const col = spectrumColor(p.nm);
       // incoming plane wave
       for (let x = 40; x < sx; x += lam) {
@@ -266,10 +268,10 @@ export const waveOptics: SimDef = {
       line(ctx, [[sx, s2 + 6], [sx, 500]], '#8C8F98', 6);
       f.hit(info('Две щели', 'Two slits', 'Каждая щель — новый источник круговых волн (принцип Гюйгенса), колеблющихся в одной фазе.', 'Each slit becomes a new source of circular waves (Huygens’ principle), in step with the other.'), sx, 270, 20);
       // circular wavefronts
-      const spread = ease(t, 1, 5) * 640;
+      const spread = ease(t, 1, 5) * 700;
       [s1, s2].forEach((sy) => {
         for (let r = ((t * 40) % lam); r < spread; r += lam) {
-          ctx.strokeStyle = alpha(col, 0.28 * (1 - r / 700));
+          ctx.strokeStyle = alpha(col, 0.4 * (1 - r / 760));
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(sx, sy, r, -Math.PI / 2, Math.PI / 2);

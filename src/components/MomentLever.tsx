@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import React, { useEffect, useRef, useState } from 'react';
 import { fitCanvas } from '../lib/canvas';
@@ -181,6 +182,13 @@ export const MomentLever: React.FC<MomentLeverProps> = ({ lang }) => {
   const balanced = Math.abs(M1 - M2) < 5;
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_lever',
+        list: [
+          goal('balance', ['Уравновесь рычаг с разными грузами', 'Balance the lever with unequal loads'], ['Моменты равны, когда m₁l₁ = m₂l₂.', 'The moments are equal when m₁l₁ = m₂l₂.'], m1 !== m2 && m1 * l1 === m2 * l2),
+          goal('strong', ['Удержи груз 60 кг грузом не тяжелее 15 кг', 'Hold 60 kg with no more than 15 kg'], ['Плечо должно быть длиннее во столько же раз, во сколько груз легче.', 'The arm has to be longer by the same factor as the load is lighter.'], Math.max(m1, m2) === 60 && Math.min(m1, m2) <= 15 && m1 * l1 === m2 * l2),
+        ],
+      }}
       badge={ru ? '7 класс · Физика' : 'Grade 7 · Physics'}
       formula="F₁ · l₁ = F₂ · l₂"
       title={ru ? 'Рычаг: выигрыш в силе — проигрыш в расстоянии' : 'The lever: gain in force, loss in distance'}

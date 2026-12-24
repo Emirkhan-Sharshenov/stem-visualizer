@@ -1,4 +1,5 @@
 import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, mixColor, rrect, SimDef, tag, TAU, text, tx, wobble } from '../kit';
+import { prop, propAt } from '../props';
 
 /* ================= blood ================= */
 
@@ -7,6 +8,10 @@ function rbc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, ang
   ctx.translate(x, y);
   ctx.rotate(ang);
   ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.cos(ang * 1.7)));
+  if (color === '#D93A3A' && prop(ctx, 'rbc', -r * 1.05, -r * 1.05, r * 2.1, r * 2.1)) {
+    ctx.restore();
+    return;
+  }
   const g = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r);
   g.addColorStop(0, mixColor(color, '#000000', 0.25));
   g.addColorStop(0.55, color);
@@ -19,6 +24,7 @@ function rbc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, ang
 }
 
 function wbc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number, i = 0) {
+  if (propAt(ctx, 'wbc', x, y, r * 2.3 * (1 + 0.03 * Math.sin(t * 2 + i)), r * 2.3 * (1 - 0.03 * Math.sin(t * 2 + i)), t * 0.15 + i)) return;
   ctx.fillStyle = alpha('#E8E4F5', 0.9);
   ctx.beginPath();
   for (let k = 0; k <= 24; k++) {
@@ -36,6 +42,10 @@ function bacterium(ctx: CanvasRenderingContext2D, x: number, y: number, ang: num
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
+  if (color === '#8BD450' && prop(ctx, 'bacterium', -15 * s, -6.5 * s, 30 * s, 13 * s)) {
+    ctx.restore();
+    return;
+  }
   rrect(ctx, -14 * s, -6 * s, 28 * s, 12 * s, 6 * s);
   ctx.fillStyle = color;
   ctx.fill();

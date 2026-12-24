@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import React, { useEffect, useRef, useState } from 'react';
 import { fitCanvas } from '../lib/canvas';
@@ -167,6 +168,13 @@ export const MomentPascalHydraulics: React.FC<MomentPascalHydraulicsProps> = ({ 
   const minF = Math.ceil(weight / ratio);
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_pascal',
+        list: [
+          goal('easy', ['Подними машину силой не больше 60 Н', 'Lift the car with no more than 60 N'], ['Чем больше отношение площадей, тем больше выигрыш в силе.', 'The larger the ratio of areas, the greater the gain in force.'], force <= 60 && F2 >= weight),
+          goal('fail', ['Найди наибольшую силу, при которой машина ещё не поднимается, при отношении площадей 40', 'Find the greatest force that still fails to lift the car at an area ratio of 40'], ['Сравни F₁ · 40 с весом машины 11 760 Н.', 'Compare F₁ · 40 with the car’s weight of 11,760 N.'], ratio === 40 && force === 290),
+        ],
+      }}
       badge={ru ? '7 класс · Физика' : 'Grade 7 · Physics'}
       formula="F₂ / F₁ = S₂ / S₁"
       title={ru ? 'Гидравлический пресс: человек поднимает машину' : 'The hydraulic press: one person lifts a car'}

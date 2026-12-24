@@ -1,4 +1,5 @@
-import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, rrect, seg, SimDef, tag, TAU, text, tx, wave, wobble } from '../kit';
+import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, rrect, seg, SimDef, spectrumColor, tag, TAU, text, tx, wave, wobble } from '../kit';
+import { prop, propAt } from '../props';
 
 const ELECTRON = info('Электрон', 'Electron', 'Отрицательно заряженная частица, заряд −1,6·10⁻¹⁹ Кл. Именно электроны переходят при электризации и создают ток в металлах.', 'A negatively charged particle, −1.6·10⁻¹⁹ C. Electrons are what move during charging and carry current in metals.');
 
@@ -85,24 +86,28 @@ export const electrostatics: SimDef = {
       const rodY = 220;
       const away = ease(t, 7, 8.5) * 220;
       const rx = rodX + away;
-      rrect(ctx, rx, rodY, 360, 46, 23);
-      ctx.fillStyle = '#2B2D33';
-      ctx.fill();
-      ctx.strokeStyle = '#4A4D55';
-      ctx.stroke();
+      if (!prop(ctx, 'ebonite', rx, rodY, 360, 46)) {
+        rrect(ctx, rx, rodY, 360, 46, 23);
+        ctx.fillStyle = '#2B2D33';
+        ctx.fill();
+        ctx.strokeStyle = '#4A4D55';
+        ctx.stroke();
+      }
       f.hitRect(info('Эбонитовая палочка', 'Ebonite rod', 'Удерживает электроны сильнее шерсти, поэтому при трении забирает их и заряжается отрицательно.', 'Holds electrons more tightly than wool, so rubbing transfers them to it and it becomes negative.'), rx, rodY, 360, 46);
       // wool
       const wx = 300 + rub;
       const wy = 196 + ease(t, 7, 8.5) * 90;
-      ctx.fillStyle = '#C9B48A';
-      ctx.beginPath();
-      for (let i = 0; i <= 16; i++) {
-        const a = (i / 16) * TAU;
-        const r = 54 + 6 * Math.sin(i * 3);
-        ctx.lineTo(wx + Math.cos(a) * r * 1.2, wy + 46 + Math.sin(a) * r * 0.6);
+      if (!propAt(ctx, 'wool', wx, wy + 46, 150, 86)) {
+        ctx.fillStyle = '#C9B48A';
+        ctx.beginPath();
+        for (let i = 0; i <= 16; i++) {
+          const a = (i / 16) * TAU;
+          const r = 54 + 6 * Math.sin(i * 3);
+          ctx.lineTo(wx + Math.cos(a) * r * 1.2, wy + 46 + Math.sin(a) * r * 0.6);
+        }
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.closePath();
-      ctx.fill();
       f.hit(info('Шерсть', 'Wool', 'Отдаёт часть электронов и заряжается положительно.', 'Gives up some electrons and becomes positive.'), wx, wy + 46, 50);
       // charges on rod: 8 pairs + transferred electrons
       for (let i = 0; i < 8; i++) {
@@ -228,7 +233,8 @@ export const electrostatics: SimDef = {
         arrow(ctx, 60, y0, 92, y0, { color: alpha(C.sky, 0.7), width: 1.5, head: 7 });
         arrow(ctx, w - 92, y0, w - 60, y0, { color: alpha(C.sky, 0.7), width: 1.5, head: 7 });
       }
-      circle(ctx, cx, cy, R, alpha('#3A3D45', 0.92), '#8C8F98', 3);
+      if (!propAt(ctx, 'ball_metal', cx, cy, R * 2.02, R * 2.02)) circle(ctx, cx, cy, R, alpha('#3A3D45', 0.92), '#8C8F98', 3);
+      else circle(ctx, cx, cy, R - 1, 'rgba(18,22,34,0.55)');
       f.hit(info('Металлический шар', 'Metal ball', 'Свободные электроны внутри металла смещаются под действием поля, пока поле внутри не станет нулевым.', 'Free electrons inside the metal shift under the field until the field inside is zero.'), cx, cy, R);
       const n = 12;
       for (let i = 0; i < n; i++) {
@@ -599,18 +605,20 @@ export const magnetism: SimDef = {
       }
       if (earth) {
         // planet rotated so geographic north is up: draw on a rotated frame
-        ball(ctx, cx, cy, 110, '#2F6FB5');
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(cx, cy, 110, 0, TAU);
-        ctx.clip();
-        ctx.fillStyle = alpha('#30A46C', 0.75);
-        for (let i = 0; i < 6; i++) {
+        if (!propAt(ctx, 'earth', cx, cy, 223, 223)) {
+          ball(ctx, cx, cy, 110, '#2F6FB5');
+          ctx.save();
           ctx.beginPath();
-          ctx.ellipse(cx - 60 + hash(i) * 120, cy - 60 + hash(i, 1) * 120, 30 + hash(i, 2) * 30, 18 + hash(i, 3) * 20, hash(i, 4) * 3, 0, TAU);
-          ctx.fill();
+          ctx.arc(cx, cy, 110, 0, TAU);
+          ctx.clip();
+          ctx.fillStyle = alpha('#30A46C', 0.75);
+          for (let i = 0; i < 6; i++) {
+            ctx.beginPath();
+            ctx.ellipse(cx - 60 + hash(i) * 120, cy - 60 + hash(i, 1) * 120, 30 + hash(i, 2) * 30, 18 + hash(i, 3) * 20, hash(i, 4) * 3, 0, TAU);
+            ctx.fill();
+          }
+          ctx.restore();
         }
-        ctx.restore();
         circle(ctx, cx, cy, 40, alpha(C.amber, 0.5));
         f.hit(info('Ядро Земли', 'Earth’s core', 'Движение расплавленного железа во внешнем ядре — «геодинамо», источник магнитного поля.', 'Molten iron moving in the outer core, the geodynamo, generates the magnetic field.'), cx, cy, 40);
         tag(ctx, L('С (геогр.) — магнитный S', 'N (geogr.) = magnetic S'), cx - 90 - 10, cy - 130, { color: C.blue });
@@ -627,12 +635,14 @@ export const magnetism: SimDef = {
           tag(ctx, L('солнечный ветер', 'solar wind'), w - 90, 40, { color: C.amber });
         }
       } else {
-        rrect(ctx, cx - 110, cy - 26, 110, 52, 6);
-        ctx.fillStyle = C.blue;
-        ctx.fill();
-        rrect(ctx, cx, cy - 26, 110, 52, 6);
-        ctx.fillStyle = C.red;
-        ctx.fill();
+        if (!prop(ctx, 'bar_magnet', cx - 110, cy - 26, 220, 52)) {
+          rrect(ctx, cx - 110, cy - 26, 110, 52, 6);
+          ctx.fillStyle = C.blue;
+          ctx.fill();
+          rrect(ctx, cx, cy - 26, 110, 52, 6);
+          ctx.fillStyle = C.red;
+          ctx.fill();
+        }
         text(ctx, 'S', cx - 70, cy, { size: 22, color: C.white, weight: 700 });
         text(ctx, 'N', cx + 70, cy, { size: 22, color: C.white, weight: 700 });
         f.hitRect(info('Полосовой магнит', 'Bar magnet', 'Сильнее всего поле у полюсов. Северный полюс (N) притягивает южный (S) другого магнита.', 'The field is strongest at the poles. Its north pole (N) attracts another magnet’s south pole (S).'), cx - 110, cy - 26, 220, 52);
@@ -652,7 +662,8 @@ export const magnetism: SimDef = {
           const ky = cy + Math.sin(a) * 150;
           const [bx, by] = dipole(kx, ky, cx, cy, 1);
           const ang = Math.atan2(by, bx);
-          circle(ctx, kx, ky, 24, '#1A1C21', '#8C8F98', 2);
+          const dial = propAt(ctx, 'compass', kx, ky, 58, 58);
+          if (!dial) circle(ctx, kx, ky, 24, '#1A1C21', '#8C8F98', 2);
           ctx.save();
           ctx.translate(kx, ky);
           ctx.rotate(ang);
@@ -668,7 +679,7 @@ export const magnetism: SimDef = {
           ctx.lineTo(0, -5);
           ctx.lineTo(0, 5);
           ctx.closePath();
-          ctx.fillStyle = '#D5D8DE';
+          ctx.fillStyle = dial ? '#3A4256' : '#D5D8DE';
           ctx.fill();
           ctx.restore();
           f.hit(info('Компас', 'Compass', 'Красный конец стрелки (N) показывает направление линий поля в этой точке.', 'The red (N) end of the needle shows the field direction at that point.'), kx, ky, 24);
@@ -942,12 +953,14 @@ export const oscillations: SimDef = {
       ctx.fill();
       lamp(400, 140, iR, L('через резистор', 'via resistor'));
       // coil branch
-      for (let k = 0; k < 6; k++) {
-        ctx.strokeStyle = '#C77A3A';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(600 + k * 16, 420, 9, 22, 0, 0, TAU);
-        ctx.stroke();
+      if (!propAt(ctx, 'coil', 640, 420, 140, 65)) {
+        for (let k = 0; k < 6; k++) {
+          ctx.strokeStyle = '#C77A3A';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.ellipse(600 + k * 16, 420, 9, 22, 0, 0, TAU);
+          ctx.stroke();
+        }
       }
       f.hitRect(info('Катушка с сердечником', 'Iron-core coil', 'Большая индуктивность: при изменении тока в ней возникает ЭДС самоиндукции e = −L·ΔI/Δt.', 'High inductance: a changing current induces a self-EMF e = −L·ΔI/Δt.'), 585, 395, 110, 50);
       lamp(760, 420, iL, L('через катушку', 'via coil'));
@@ -966,12 +979,16 @@ export const oscillations: SimDef = {
     const a = om * t;
     const cx = 260;
     const cy = 260;
-    rrect(ctx, cx - 210, cy - 90, 70, 180, 10);
-    ctx.fillStyle = C.red;
-    ctx.fill();
-    rrect(ctx, cx + 140, cy - 90, 70, 180, 10);
-    ctx.fillStyle = C.blue;
-    ctx.fill();
+    if (!prop(ctx, 'pole_red', cx - 210, cy - 90, 70, 180)) {
+      rrect(ctx, cx - 210, cy - 90, 70, 180, 10);
+      ctx.fillStyle = C.red;
+      ctx.fill();
+    }
+    if (!prop(ctx, 'pole_blue', cx + 140, cy - 90, 70, 180)) {
+      rrect(ctx, cx + 140, cy - 90, 70, 180, 10);
+      ctx.fillStyle = C.blue;
+      ctx.fill();
+    }
     text(ctx, 'N', cx - 175, cy, { size: 22, color: C.white, weight: 700 });
     text(ctx, 'S', cx + 175, cy, { size: 22, color: C.white, weight: 700 });
     for (let k = 0; k < 5; k++) arrow(ctx, cx - 135, cy - 70 + k * 35, cx + 135, cy - 70 + k * 35, { color: alpha(C.sky, 0.3), width: 1.5, head: 6 });
@@ -991,7 +1008,8 @@ export const oscillations: SimDef = {
     ctx.beginPath();
     ctx.arc(cx, cy + 190, 60, 0, TAU);
     ctx.fill();
-    circle(ctx, cx, cy + 190, 18, alpha(C.yellow, 0.15 + 0.7 * e * e), '#B5B8C0', 2);
+    if (!propAt(ctx, 'bulb', cx, cy + 184, 56, -84)) circle(ctx, cx, cy + 190, 18, alpha(C.yellow, 0.15 + 0.7 * e * e), '#B5B8C0', 2);
+    circle(ctx, cx, cy + 198, 15, alpha(C.yellow, 0.7 * e * e));
     chart(ctx, {
       x: 520, y: 70, w: 410, h: 380, xMax: 16, yMin: -1.2, yMax: 1.2, title: L('ЭДС e(t) = E₀ sin ωt', 'EMF e(t) = E₀ sin ωt'), xLabel: L('t, с', 't, s'), upTo: t, cursor: t,
       series: [
@@ -1013,6 +1031,13 @@ const BANDS = [
   { name: tx('Рентген', 'X-ray'), from: 0.7, to: 0.85, color: '#3DD6F5', use: tx('Медицина, досмотр багажа, кристаллография.', 'Medicine, baggage scanning, crystallography.') },
   { name: tx('Гамма', 'Gamma'), from: 0.85, to: 1, color: '#30A46C', use: tx('Ядерные процессы, лучевая терапия.', 'Nuclear processes, radiotherapy.') },
 ];
+/** log₁₀ of the wavelength in metres at the edges of the bands above */
+const EDGES = [3, 0, -3, Math.log10(7.8e-7), Math.log10(3.8e-7), -8, -11, -12];
+/** wavelength at a place on the scale: each band is stretched to its drawn width */
+export function wavelengthAt(pos: number) {
+  const i = Math.max(0, BANDS.findIndex((b) => pos <= b.to));
+  return 10 ** lerp(EDGES[i], EDGES[i + 1], seg(pos, BANDS[i].from, BANDS[i].to));
+}
 
 export const emWaves: SimDef = {
   id: 'em_waves',
@@ -1136,11 +1161,11 @@ export const emWaves: SimDef = {
     // wave sample at chosen position
     const pos = p.pos;
     const lamPx = lerp(260, 6, pos);
-    const band = BANDS.find((b) => pos >= b.from && pos <= b.to) ?? BANDS[0];
+    const band = BANDS.find((b) => pos <= b.to) ?? BANDS[0];
     const mx = lerp(x0, x1, pos);
     line(ctx, [[mx, y - 34], [mx, y + 34]], C.white, 2);
-    wave(ctx, 80, 880, 360, 50, lamPx, t * 8, band.name.en === 'Visible' ? '#FFD60A' : band.color, 2.5);
-    const lambdaM = Math.pow(10, lerp(3, -12, pos));
+    wave(ctx, 80, 880, 360, 50, lamPx, t * 8, band.name.en === 'Visible' ? spectrumColor(wavelengthAt(pos) * 1e9) : band.color, 2.5);
+    const lambdaM = wavelengthAt(pos);
     tag(ctx, `${band.name[f.lang]}: λ ≈ ${formatLength(lambdaM, f.lang)}`, 480, 470, { color: band.color, size: 14 });
   },
 };

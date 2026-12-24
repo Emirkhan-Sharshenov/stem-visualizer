@@ -8,6 +8,8 @@ import type { PartInfo, ThreeStage } from '../../lib/three/ThreeStage';
 import { atomInfo, atomMesh, Bond, disposeGroup } from '../../lib/chem/build3d';
 import { analyse, CENTRAL, ligand, LIGANDS, PRESETS, Result } from './vsepr';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 const BOND_LEN: Record<number, number> = { 1: 1.45, 2: 1.3, 3: 1.2 };
@@ -95,6 +97,7 @@ export const MoleculeBuilder: React.FC<{ lang: Lang }> = ({ lang }) => {
   const add = (id: string) => setLigs((l) => [...l, id]);
   const remove = () => setLigs((l) => l.slice(0, -1));
 
+  useScreenDetail('lab', `Конструктор молекул: ${r.ok ? `${r.formula}${r.name ? ` (${r.name.ru})` : ''}, форма ${r.shape?.ru ?? '—'}, гибридизация ${r.hybrid}, молекула ${r.polar ? 'полярная' : 'неполярная'}` : `такая частица не получается: ${r.error?.ru ?? ''}`}.`);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -215,6 +218,16 @@ export const MoleculeBuilder: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-molecules"
+        list={[
+            goal('tetra', ['Собери неполярный тетраэдр', 'Build a non-polar tetrahedron'], ['Четыре одинаковых атома вокруг углерода, например метан.', 'Four equal atoms around carbon, such as methane.'], r.ok && !charge && r.shape?.en === 'tetrahedral' && !r.polar),
+            goal('cancel', ['Собери молекулу с полярными связями, которая сама неполярна', 'Build a molecule with polar bonds that is itself non-polar'], ['Диполи связей гасят друг друга в симметричной молекуле: CO₂, BF₃.', 'Bond dipoles cancel in a symmetrical molecule: CO₂, BF₃.'], r.ok && !r.polar && r.lonePairs === 0 && (r.shape?.en === 'linear' || r.shape?.en === 'trigonal planar') && ligs.length > 1),
+            goal('pyramid', ['Собери тригональную пирамиду', 'Build a trigonal pyramid'], ['Три атома и неподелённая пара: аммиак.', 'Three atoms and a lone pair: ammonia.'], r.ok && r.shape?.en === 'trigonal pyramidal'),
+            goal('octa', ['Окружи атом шестью соседями', 'Surround an atom with six neighbours'], ['Так может сера: она из третьего периода и держит больше восьми электронов.', 'Sulfur can do this: it is in period 3 and holds more than eight electrons.'], r.ok && r.shape?.en === 'octahedral'),
+        ]}
+      />
     </div>
   );
 };

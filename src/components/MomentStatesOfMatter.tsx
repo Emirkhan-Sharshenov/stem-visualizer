@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -312,6 +313,13 @@ export const MomentStatesOfMatter: React.FC<MomentStatesOfMatterProps> = ({ lang
   );
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_states',
+        list: [
+          goal('melt', ['Расплавь лёд полностью', 'Melt the ice completely'], ['Нагреватель должен быть теплее 0 °C. Пока лёд плавится, температура стоит на месте.', 'The heater has to be above 0 °C. While ice melts its temperature stays put.'], shown.phase === 'liquid'),
+          goal('gas', ['Преврати воду в пар', 'Turn the water into steam'], ['Нагревай выше 100 °C и подожди.', 'Heat above 100 °C and wait.'], shown.phase === 'gas'),
+        ],
+      }}
       badge={ru ? '7–8 класс · Физика' : 'Grades 7–8 · Physics'}
       formula={ru ? 'Q = λm,  Q = Lm' : 'Q = λm,  Q = Lm'}
       title={ru ? 'Агрегатные состояния: лёд → вода → пар' : 'States of matter: ice → water → steam'}

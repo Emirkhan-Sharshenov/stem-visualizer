@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { Body, equilibrium, fmt, fmtJ, Kind, makeBody, stages, state, SUBST } from './heat';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 
@@ -304,6 +306,7 @@ const Heating: React.FC<{ lang: Lang }> = ({ lang }) => {
   const stg = stages(kind, m, H0, body.H);
   const phase = kind !== 'water' ? L('нагревание', 'heating') : st.T < 0 ? L('нагревается лёд', 'ice warming') : st.T === 0 ? L('лёд плавится — температура не меняется!', 'ice melting: temperature stays put!') : st.T < 100 ? L('нагревается вода', 'water warming') : st.T === 100 ? L('вода кипит — температура не меняется!', 'water boiling: temperature stays put!') : L('нагревается пар', 'steam heating');
 
+  useScreenDetail('lab', `Нагревание: ${kind === 'water' ? 'вода' : kind}, масса ${m} кг, мощность ${P} Вт, температура ${Math.round(st.T / 5) * 5} °C, ${phase}.`);
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-4 items-start">
       <div className="flex flex-col gap-3">
@@ -384,6 +387,16 @@ const Heating: React.FC<{ lang: Lang }> = ({ lang }) => {
           {kind === 'water' && <p className="mt-2 text-[11px] text-ink-3">c льда = 2100, c воды = 4200 Дж/(кг·°C); λ = 3,3·10⁵ Дж/кг; L = 2,3·10⁶ Дж/кг</p>}
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-heat"
+        className="lg:col-span-2"
+        list={[
+            goal('boil', ['Доведи воду до кипения', 'Bring water to the boil'], ['При 100 °C температура замирает: вся энергия идёт на испарение.', 'At 100 °C the temperature stops: all the energy goes into evaporation.'], kind === 'water' && st.T === 100),
+            goal('steam', ['Преврати всю воду в пар и нагрей его', 'Turn all the water to steam and heat it further'], ['Возьми меньше воды и больше мощность.', 'Take less water and more power.'], kind === 'water' && st.T > 102),
+            goal('metal', ['Нагрей металл до 150 °C', 'Heat a metal to 150 °C'], ['У металлов теплоёмкость меньше, чем у воды, поэтому они греются быстро.', 'Metals have a lower heat capacity than water, so they warm quickly.'], kind !== 'water' && st.T >= 150),
+        ]}
+      />
     </div>
   );
 };
@@ -466,6 +479,7 @@ const Calorimeter: React.FC<{ lang: Lang }> = ({ lang }) => {
   const totalIce = after.reduce((s, b) => s + (b.kind === 'water' ? state(b).ice * b.m : 0), 0);
   const startIce = bodies.reduce((s, b) => s + (b.kind === 'water' ? state(b).ice * b.m : 0), 0);
 
+  useScreenDetail('lab', `Калориметр. В сосуде: ${items.map((i) => `${i.d.ice ? 'лёд' : i.d.kind === 'water' ? 'вода' : i.d.kind} ${i.d.m} кг при ${i.d.T} °C`).join('; ')}.${mixed && eq ? ` После смешивания ${eq.T.toFixed(1)} °C.` : ''}`);
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-4 items-start">
       <div className="flex flex-col gap-3">
@@ -570,6 +584,16 @@ const Calorimeter: React.FC<{ lang: Lang }> = ({ lang }) => {
           <p className="text-[11px] text-ink-3">c: {(['Cu', 'Fe', 'Al', 'Pb'] as Kind[]).map((k) => `${SUBST[k].name[lang].toLowerCase()} ${SUBST[k].c}`).join(', ')} {L('Дж/(кг·°C)', 'J/(kg·°C)')}</p>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-heat"
+        className="lg:col-span-2"
+        list={[
+            goal('icy', ['Смешай тела так, чтобы часть льда осталась', 'Mix so that some of the ice is left'], ['Тёплой воды должно не хватить на плавление. Итоговая температура — ровно 0 °C.', 'The warm water must fall short of melting it all. The final temperature is exactly 0 °C.'], mixed && !!eq && eq.T === 0 && totalIce > 0.001),
+            goal('bath', ['Приготовь воду с температурой от 36 до 38 °C', 'Prepare water between 36 and 38 °C'], ['Так смешивают воду для купания. Меняй массы и температуры.', 'This is bath water. Change the masses and temperatures.'], mixed && !!eq && eq.T >= 36 && eq.T <= 38),
+            goal('hotmetal', ['Растопи весь лёд горячим металлом', 'Melt all the ice with hot metal'], ['Нужны только лёд и металл. На 1 кг льда уходит 330 кДж.', 'Use only ice and metal. It takes 330 kJ to melt 1 kg.'], mixed && startIce > 0.001 && totalIce < 1e-6 && items.some((i) => i.d.kind !== 'water') && items.every((i) => i.d.kind !== 'water' || i.d.ice)),
+        ]}
+      />
     </div>
   );
 };

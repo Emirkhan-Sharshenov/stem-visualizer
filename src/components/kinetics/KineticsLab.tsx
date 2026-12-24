@@ -7,6 +7,7 @@ import { BOX_H, count, EA, EA_CAT, makeWorld, Params, Q, R_BIG, R_SMALL, spawn, 
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 type Lang = 'ru' | 'en';
 const COL = { a: '#E5484D', b: '#3B6BFF', ab: '#A35BE0' };
@@ -200,6 +201,15 @@ export const KineticsLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-kinetics"
+        list={[
+            goal('catalyst', ['Ускорь реакцию, не нагревая её', 'Speed the reaction up without heating'], ['Катализатор снижает энергию активации и не расходуется.', 'A catalyst lowers the activation energy and is not used up.'], params.catalyst && params.T <= 3),
+            goal('yield', ['Получи больше 45 молекул AB', 'Get more than 45 molecules of AB'], ['Реакция экзотермическая, и частиц в ней становится меньше: помогают холод, сжатие и катализатор.', 'The reaction is exothermic and leaves fewer particles: cold, compression and a catalyst all help.'], c.ab > 45),
+            goal('back', ['Сдвинь равновесие к исходным веществам', 'Shift the equilibrium towards the reactants'], ['Нагрей смесь до 850 K или выше: экзотермическая реакция пойдёт назад.', 'Heat the mixture to 850 K or more: an exothermic reaction runs backwards.'], kelvin >= 850 && c.a > c.ab),
+        ]}
+      />
     </div>
   );
 };

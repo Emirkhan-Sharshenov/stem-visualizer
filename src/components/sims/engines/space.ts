@@ -1,4 +1,5 @@
 import { alpha, arrow, backdrop, ball, C, chart, circle, clamp, ease, hash, info, lerp, line, mixColor, rrect, SimDef, tag, TAU, text, tx } from '../kit';
+import { prop, propAt } from '../props';
 import { flame } from './heat';
 
 function starfield(ctx: CanvasRenderingContext2D, w: number, h: number, t: number, n = 160) {
@@ -12,7 +13,7 @@ function starfield(ctx: CanvasRenderingContext2D, w: number, h: number, t: numbe
 
 /* ---------- solar system ---------- */
 
-const PLANETS = [
+export const PLANETS = [
   { n: tx('Меркурий', 'Mercury'), a: 0.39, r: 4, c: '#A8A29E', d: tx('Ближайшая к Солнцу, без атмосферы: днём +430 °C, ночью −180 °C.', 'Closest to the Sun, no atmosphere: +430 °C by day, −180 °C at night.') },
   { n: tx('Венера', 'Venus'), a: 0.72, r: 7, c: '#E8C77A', d: tx('Самая горячая планета (+465 °C) из-за парникового эффекта плотной CO₂-атмосферы.', 'The hottest planet (+465 °C) thanks to the greenhouse effect of its thick CO₂ air.') },
   { n: tx('Земля', 'Earth'), a: 1, r: 7.5, c: '#3B82F6', d: tx('Единственная известная планета с жизнью и жидкой водой на поверхности.', 'The only known planet with life and liquid surface water.') },
@@ -23,7 +24,9 @@ const PLANETS = [
   { n: tx('Нептун', 'Neptune'), a: 4.7, r: 10, c: '#4C6FE0', d: tx('Самые сильные ветры в Солнечной системе — до 2000 км/ч.', 'The fastest winds in the Solar System, up to 2,000 km/h.') },
 ];
 // real semi-major axes for periods (AU)
-const REAL_A = [0.39, 0.72, 1, 1.52, 5.2, 9.58, 19.2, 30.1];
+export const REAL_A = [0.39, 0.72, 1, 1.52, 5.2, 9.58, 19.2, 30.1];
+
+export const ART = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
 
 export const solarSystem: SimDef = {
   id: 'solar_system',
@@ -75,7 +78,7 @@ export const solarSystem: SimDef = {
       ctx.beginPath();
       ctx.arc(cx, cy, 60, 0, TAU);
       ctx.fill();
-      ball(ctx, cx, cy, 22, '#F5A524');
+      if (!propAt(ctx, 'sun', cx, cy, 50, 50)) ball(ctx, cx, cy, 22, '#F5A524');
       f.hit(info('Солнце', 'Sun', 'Звезда — жёлтый карлик. В нём 99,86% массы всей Солнечной системы.', 'A yellow dwarf star holding 99.86% of the Solar System’s mass.'), cx, cy, 24);
       PLANETS.forEach((pl, i) => {
         const R = 40 + pl.a * 48;
@@ -87,15 +90,17 @@ export const solarSystem: SimDef = {
         const period = Math.pow(REAL_A[i], 1.5);
         const a = (years / period) * TAU + hash(i) * TAU;
         const x = cx + Math.cos(a) * R;
-        const y = cy + Math.sin(a) * R * 0.92;
-        if (i === 5) {
+        const y = cy - Math.sin(a) * R * 0.92; // counter-clockwise, as seen from the north
+        // the picture is lit from the left; turn it so the day side faces the Sun
+        const art = i === 5 ? propAt(ctx, 'saturn', x, y, pl.r * 4.6, pl.r * 2) : propAt(ctx, ART[i], x, y, pl.r * 2.05, pl.r * 2.05, -a);
+        if (i === 5 && !art) {
           ctx.strokeStyle = alpha('#E8D29A', 0.7);
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.ellipse(x, y, pl.r * 1.9, pl.r * 0.6, -0.3, 0, TAU);
           ctx.stroke();
         }
-        ball(ctx, x, y, pl.r, pl.c);
+        if (!art) ball(ctx, x, y, pl.r, pl.c);
         f.hit(info(pl.n.ru, pl.n.en, `${pl.d.ru} Год = ${period.toFixed(period < 2 ? 2 : 0)} земных лет.`, `${pl.d.en} Year = ${period.toFixed(period < 2 ? 2 : 0)} Earth years.`), x, y, Math.max(8, pl.r));
       });
       tag(ctx, `${L('прошло', 'elapsed')}: ${years.toFixed(1)} ${L('земных лет', 'Earth years')}`, 20, 30, { color: C.sky, align: 'left' });
@@ -114,7 +119,7 @@ export const solarSystem: SimDef = {
       ctx.beginPath();
       ctx.ellipse(ox, cy, a, b, 0, 0, TAU);
       ctx.stroke();
-      ball(ctx, sx, cy, 18, '#F5A524', 1);
+      if (!propAt(ctx, 'sun', sx, cy, 42, 42)) ball(ctx, sx, cy, 18, '#F5A524', 1);
       f.hit(info('Солнце в фокусе', 'Sun at a focus', 'Солнце не в центре эллипса, а в одном из фокусов.', 'The Sun isn’t at the centre of the ellipse but at a focus.'), sx, cy, 20);
       circle(ctx, ox + c, cy, 3, alpha('#FFFFFF', 0.4));
       // solve Kepler's equation for the position at time t
@@ -142,7 +147,7 @@ export const solarSystem: SimDef = {
       }
       const [px, py] = posAt(t);
       line(ctx, [[sx, cy], [px, py]], alpha('#FFFFFF', 0.5), 1.5);
-      ball(ctx, px, py, 10, '#3B82F6');
+      if (!propAt(ctx, 'earth', px, py, 28, 28, Math.atan2(py - cy, px - sx))) ball(ctx, px, py, 10, '#3B82F6');
       const [nx, ny] = posAt(t + 0.05);
       const v = Math.hypot(nx - px, ny - py);
       arrow(ctx, px, py, px + (nx - px) * 4, py + (ny - py) * 4, { color: C.green, width: 2.5 });
@@ -156,7 +161,7 @@ export const solarSystem: SimDef = {
       const ang = (t / 16) * TAU + Math.PI; // start at new moon (Moon toward the Sun)
       for (let y = 40; y < 500; y += 40) arrow(ctx, 20, y, 90, y, { color: alpha(C.yellow, 0.5), width: 2 });
       tag(ctx, L('свет Солнца', 'sunlight'), 60, 20, { color: C.yellow });
-      ball(ctx, ex, cy, 34, '#3B82F6');
+      if (!propAt(ctx, 'earth', ex, cy, 69, 69)) ball(ctx, ex, cy, 34, '#3B82F6');
       ctx.fillStyle = 'rgba(0,0,0,0.55)';
       ctx.beginPath();
       ctx.arc(ex, cy, 34, -Math.PI / 2, Math.PI / 2);
@@ -167,8 +172,8 @@ export const solarSystem: SimDef = {
       ctx.arc(ex, cy, 170, 0, TAU);
       ctx.stroke();
       const mx = ex + Math.cos(ang) * 170;
-      const my = cy + Math.sin(ang) * 170;
-      ball(ctx, mx, my, 16, '#C9CDD3');
+      const my = cy - Math.sin(ang) * 170;
+      if (!propAt(ctx, 'moon', mx, my, 33, 33)) ball(ctx, mx, my, 16, '#C9CDD3');
       ctx.fillStyle = 'rgba(0,0,0,0.7)';
       ctx.beginPath();
       ctx.arc(mx, my, 16, -Math.PI / 2, Math.PI / 2);
@@ -203,16 +208,16 @@ export const solarSystem: SimDef = {
     // seasons
     const ang = (t / 16) * TAU; // t=4 → summer solstice position
     const sunX = cx;
-    ball(ctx, sunX, cy, 34, '#F5A524', 1.2);
+    if (!propAt(ctx, 'sun', sunX, cy, 76, 76)) ball(ctx, sunX, cy, 34, '#F5A524', 1.2);
     ctx.strokeStyle = alpha('#FFFFFF', 0.15);
     ctx.beginPath();
     ctx.ellipse(cx, cy, 360, 150, 0, 0, TAU);
     ctx.stroke();
     const exx = cx + Math.cos(ang + Math.PI / 2) * 360;
-    const eyy = cy + Math.sin(ang + Math.PI / 2) * 150;
+    const eyy = cy - Math.sin(ang + Math.PI / 2) * 150;
     const tilt = (23.5 * Math.PI) / 180;
     const R = 36;
-    ball(ctx, exx, eyy, R, '#3B82F6');
+    if (!propAt(ctx, 'earth', exx, eyy, R * 2.03, R * 2.03, tilt)) ball(ctx, exx, eyy, R, '#3B82F6');
     // night side (away from the Sun)
     const toSun = Math.atan2(cy - eyy, sunX - exx);
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -492,25 +497,35 @@ export const heatEngine: SimDef = {
       const exOpen = stroke === 3 ? Math.sin(sp * Math.PI) : 0;
       [[-50, inOpen, C.blue, L('впуск', 'inlet')], [50, exOpen, '#8C8F98', L('выпуск', 'exhaust')]].forEach(([dx, o, c, n]) => {
         const vx = cx + (dx as number);
-        line(ctx, [[vx, top - 60], [vx, top - 4 + (o as number) * 22]], '#B5B8C0', 4);
-        line(ctx, [[vx - 18, top - 4 + (o as number) * 22], [vx + 18, top - 4 + (o as number) * 22]], '#B5B8C0', 6);
+        if (!prop(ctx, 'valve', vx - 21, top - 82 + (o as number) * 22, 42, 84)) {
+          line(ctx, [[vx, top - 60], [vx, top - 4 + (o as number) * 22]], '#B5B8C0', 4);
+          line(ctx, [[vx - 18, top - 4 + (o as number) * 22], [vx + 18, top - 4 + (o as number) * 22]], '#B5B8C0', 6);
+        }
         tag(ctx, n as string, vx, top - 74, { color: (o as number) > 0.1 ? (c as string) : C.dim, size: 11 });
       });
       f.hit(info('Клапаны', 'Valves', 'Открываются кулачковым валом в нужный момент: впускной — на впуске, выпускной — на выпуске.', 'A camshaft opens them at the right moment: inlet on intake, exhaust on exhaust.'), cx - 50, top - 30, 18);
       // spark plug
-      line(ctx, [[cx, top - 50], [cx, top + 4]], '#E8E4D8', 6);
+      if (!prop(ctx, 'spark_plug', cx - 11, top - 64, 22, 74)) line(ctx, [[cx, top - 50], [cx, top + 4]], '#E8E4D8', 6);
       if (stroke === 2 && sp < 0.1) for (let k = 0; k < 5; k++) line(ctx, [[cx, top + 6], [cx + (hash(k, Math.floor(t * 40)) - 0.5) * 30, top + 14 + hash(k + 1, Math.floor(t * 40)) * 16]], C.yellow, 2);
       f.hit(info('Свеча зажигания', 'Spark plug', 'Даёт искру в конце сжатия и поджигает смесь.', 'Sparks at the end of compression and ignites the mixture.'), cx, top - 20, 12);
       // piston + rod + crank
-      rrect(ctx, cx - cw / 2 + 4, pistonY - 30, cw - 8, 50, 6);
-      ctx.fillStyle = '#9EA4AE';
-      ctx.fill();
+      if (!prop(ctx, 'piston', cx - cw / 2 + 2, pistonY - 32, cw - 4, 66)) {
+        rrect(ctx, cx - cw / 2 + 4, pistonY - 30, cw - 8, 50, 6);
+        ctx.fillStyle = '#9EA4AE';
+        ctx.fill();
+      }
       f.hitRect(info('Поршень', 'Piston', 'Двигается вверх-вниз; через шатун вращает коленчатый вал.', 'Slides up and down, turning the crankshaft through the connecting rod.'), cx - cw / 2 + 4, pistonY - 30, cw - 8, 50);
-      line(ctx, [[cx, pistonY], [pinX, pinY]], '#B5B8C0', 10);
-      circle(ctx, cx, crankY, R + 14, '#23262C', '#4A4D55', 3);
-      line(ctx, [[cx, crankY], [pinX, pinY]], '#8C8F98', 14);
-      circle(ctx, pinX, pinY, 8, '#D5D8DE');
-      circle(ctx, cx, crankY, 9, '#D5D8DE');
+      if (propAt(ctx, 'crank_disc', cx, crankY, 160, 160, crank)) {
+        // the rod picture is 2.6 tall with its pins 2.2 apart
+        const lean = Math.atan2(pinX - cx, pinY - pistonY);
+        if (!propAt(ctx, 'con_rod', (cx + pinX) / 2, (pistonY + pinY) / 2, (rod / 2.2) * 0.44, (rod / 2.2) * 2.6, -lean)) line(ctx, [[cx, pistonY], [pinX, pinY]], '#B5B8C0', 10);
+      } else {
+        line(ctx, [[cx, pistonY], [pinX, pinY]], '#B5B8C0', 10);
+        circle(ctx, cx, crankY, R + 14, '#23262C', '#4A4D55', 3);
+        line(ctx, [[cx, crankY], [pinX, pinY]], '#8C8F98', 14);
+        circle(ctx, pinX, pinY, 8, '#D5D8DE');
+        circle(ctx, cx, crankY, 9, '#D5D8DE');
+      }
       f.hit(info('Коленчатый вал', 'Crankshaft', 'Превращает движение поршня во вращение. Маховик по инерции проводит поршень через три «холостых» такта.', 'Turns the piston’s motion into rotation. A flywheel carries it through the three non-power strokes.'), cx, crankY, R);
       // stroke indicator
       const names = [L('1. Впуск', '1. Intake'), L('2. Сжатие', '2. Compression'), L('3. Рабочий ход', '3. Power'), L('4. Выпуск', '4. Exhaust')];

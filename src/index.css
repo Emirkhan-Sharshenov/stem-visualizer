@@ -902,3 +902,7 @@ a:hover > .logo-animate .logo-corner { animation: logo-peek 700ms cubic-bezier(0
   --color-slate-900: #0F1222;
   --color-slate-950: #0A0C17;
 }
+
+/* a classic experiment opened full screen: the canvas takes all the room it can without being cropped */
+.sim-stage:fullscreen { display: flex; align-items: center; justify-content: center; margin: 0; border-radius: 0; }
+.sim-stage:fullscreen > canvas { width: auto !important; height: auto !important; max-width: 100vw; max-height: 100vh; aspect-ratio: auto; flex: 1; object-fit: contain; }

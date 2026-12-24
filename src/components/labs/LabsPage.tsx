@@ -1,17 +1,20 @@
 import { Button, Input } from '@heroui/react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Atom, Bone, Box, ChartSpline, FlaskConical, Grid3x3, Hexagon, Play, Search, Table2, Triangle } from 'lucide-react';
+import { ArrowLeft, Atom, Bone, Box, ChartSpline, FlaskConical, Grid3x3, Check, Hexagon, Play, Search, Table2, Target, Triangle } from 'lucide-react';
 import type { StemCategory, VisualMode } from '../../types/stem';
 import { buildCatalog, LabItem } from './catalog';
 import { SIMS, SimId } from '../sims/registry';
-import { ball, Frame } from '../sims/kit';
+import { GUIDE } from '../sims/guide';
+import { ball } from '../sims/kit';
+import { renderSim } from '../sims/volume';
+import { onProps } from '../sims/props';
 import { MOLECULE_DATA } from '../../lib/chem/moleculeData';
 import { element } from '../../lib/chem/elements';
 import { SimView } from '../SimView';
-import { progress } from '../../lib/progress';
+import { progress, Progress, useProgress } from '../../lib/progress';
 
 type Lang = 'ru' | 'en';
-type Filter = 'all' | StemCategory | '3d';
+type Filter = 'all' | StemCategory | '3d' | 'todo';
 
 const SUBJECT: Record<string, { ru: string; en: string; color: string }> = {
   physics: { ru: 'Физика', en: 'Physics', color: '#E5484D' },
@@ -22,8 +25,32 @@ const SUBJECT: Record<string, { ru: string; en: string; color: string }> = {
   robotics: { ru: 'Робототехника', en: 'Robotics', color: '#12A594' },
 };
 
+/** where a lab keeps its goals in the progress record, and how many there are when that is known up front */
+function goalInfo(item: LabItem, p: Progress) {
+  let prefix = item.key;
+  let total = 0;
+  if ('process' in item.sim) {
+    const mode = item.sim.mode ?? SIMS[item.sim.process as SimId].modes?.[0]?.id ?? 'default';
+    prefix = `${item.sim.process}:${mode}`;
+    total = GUIDE[prefix]?.goals?.length ?? 0;
+  }
+  return { done: goalsDone(p, prefix), total };
+}
+const goalsDone = (p: Progress, prefix: string) => Object.keys(p.goals ?? {}).filter((k) => k.startsWith(`${prefix}/`)).length;
+
+/** the experiment builders record themselves under these keys */
+const BUILDER_KEY: Record<string, string> = { circuits: 'sandbox-circuits', sandbox: 'sandbox-mechanics', chemlab: 'sandbox-chemistry', molbuilder: 'sandbox-molecules', electronics: 'electronics' };
+const builderKey = (mode: string) => BUILDER_KEY[mode] ?? `sandbox-${mode}`;
+
+const Mark: React.FC<{ done: number; total?: number; lang: Lang }> = ({ done, total, lang }) => (
+  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#1A1C21]/90 text-[11px]" style={{ color: total && done >= total ? '#5FD39A' : '#EDEDED' }} title={lang === 'ru' ? 'Выполненные задания' : 'Goals reached'}>
+    {total && done >= total ? <Check className="w-3 h-3" strokeWidth={2.5} /> : <Target className="w-3 h-3" strokeWidth={2} />}
+    {total ? `${done}/${total}` : done}
+  </span>
+);
+
 /** Live preview: draws a 2D engine frame, animates while hovered */
-const ProcessThumb: React.FC<{ item: LabItem; hover: boolean }> = ({ item, hover }) => {
+const ProcessThumb: React.FC<{ item: LabItem; hover: boolean; lang: Lang }> = ({ item, hover, lang }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -43,19 +70,26 @@ const ProcessThumb: React.FC<{ item: LabItem; hover: boolean }> = ({ item, hover
     const p = Object.fromEntries(defs.map((d) => [d.id, d.value]));
     const dur = typeof sim.duration === 'function' ? sim.duration(mode, p) : sim.duration;
     const draw = (t: number) => {
-      ctx.setTransform(c.width / 960, 0, 0, c.width / 960, 0, 0);
-      const f: Frame = { ctx, w: 960, h: 540, t, p, mode, lang: 'ru', L: (ru) => ru, hit: () => undefined, hitRect: () => undefined };
-      ctx.save();
       try {
-        sim.draw(f);
+        renderSim(c, ctx, sim, { t, p, mode, lang, thumb: true });
       } catch {
         // a preview must never break the gallery
       }
-      ctx.restore();
     };
     let t = dur * 0.55;
     draw(t);
-    if (!hover) return;
+    if (!hover) {
+      // pictures of the props arrive later than the first drawing
+      let wait = 0;
+      const off = onProps(() => {
+        window.clearTimeout(wait);
+        wait = window.setTimeout(() => draw(t), 120);
+      });
+      return () => {
+        off();
+        window.clearTimeout(wait);
+      };
+    }
     let raf = 0;
     let last = performance.now();
     const loop = (now: number) => {
@@ -66,7 +100,7 @@ const ProcessThumb: React.FC<{ item: LabItem; hover: boolean }> = ({ item, hover
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [visible, hover, item]);
+  }, [visible, hover, item, lang]);
   return <canvas ref={ref} width={480} height={270} className="w-full h-full object-cover" />;
 };
 
@@ -115,7 +149,7 @@ const KIND_ICON: Record<string, React.ReactNode> = {
 };
 
 const Thumb: React.FC<{ item: LabItem; hover: boolean; lang: Lang }> = ({ item, hover, lang }) => {
-  if (item.kind === 'process') return <ProcessThumb item={item} hover={hover} />;
+  if (item.kind === 'process') return <ProcessThumb item={item} hover={hover} lang={lang} />;
   if (item.kind === 'molecule' && 'molecules' in item.sim) return <MoleculeThumb id={item.sim.molecules[0]} />;
   const color = SUBJECT[item.subject].color;
   return (
@@ -127,7 +161,7 @@ const Thumb: React.FC<{ item: LabItem; hover: boolean; lang: Lang }> = ({ item, 
   );
 };
 
-const Card: React.FC<{ item: LabItem; lang: Lang; onOpen: () => void }> = ({ item, lang, onOpen }) => {
+const Card: React.FC<{ item: LabItem; lang: Lang; seen: boolean; goals: { done: number; total: number }; onOpen: () => void }> = ({ item, lang, seen, goals, onOpen }) => {
   const [hover, setHover] = useState(false);
   const s = SUBJECT[item.subject];
   return (
@@ -158,9 +192,13 @@ const Card: React.FC<{ item: LabItem; lang: Lang; onOpen: () => void }> = ({ ite
           {item.subtitle && item.kind === 'process' && <span className="truncate">· {item.subtitle[lang]}</span>}
         </div>
         <h3 className="mt-1 text-[15px] font-medium text-ink leading-snug line-clamp-2">{item.title[lang]}</h3>
-        <p className="mt-1 text-xs text-ink-3">
+        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-3">
+          <span>
           {item.topics.length} {lang === 'ru' ? (item.topics.length === 1 ? 'тема' : item.topics.length < 5 ? 'темы' : 'тем') : item.topics.length === 1 ? 'topic' : 'topics'}
-        </p>
+          {seen && <span> · {lang === 'ru' ? 'открыта ранее' : 'opened before'}</span>}
+          </span>
+          {(goals.total > 0 || goals.done > 0) && <Mark done={goals.done} total={goals.total} lang={lang} />}
+        </div>
       </div>
     </button>
   );
@@ -606,15 +644,26 @@ export const LabsPage: React.FC<{ lang: Lang; onOpenTopic: (id: string) => void;
   const [filter, setFilter] = useState<Filter>('all');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<LabItem | null>(null);
+  const prog = useProgress();
   const L = (ru: string, en: string) => (lang === 'ru' ? ru : en);
+
+  const info = useMemo(() => new Map(items.map((it) => [it.key, goalInfo(it, prog)])), [items, prog]);
+  const processGoals = [...info.values()].reduce((s, x) => ({ done: s.done + (x.total ? x.done : 0), total: s.total + x.total }), { done: 0, total: 0 });
+  const allDone = Object.keys(prog.goals ?? {}).length;
+  const unfinished = (it: LabItem) => {
+    const x = info.get(it.key)!;
+    return x.total > x.done;
+  };
+  const match = (it: LabItem, f: Filter) => (f === 'all' ? true : f === '3d' ? it.is3d : f === 'todo' ? unfinished(it) : it.subject === f);
 
   const shown = useMemo(() => {
     const query = q.trim().toLowerCase();
     return items
-      .filter((it) => (filter === 'all' ? true : filter === '3d' ? it.is3d : it.subject === filter))
+      .filter((it) => match(it, filter))
       .filter((it) => !query || it.title[lang].toLowerCase().includes(query) || it.formula?.toLowerCase().includes(query) || it.topics.some((t) => t.title[lang].toLowerCase().includes(query)))
       .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.topics.length - a.topics.length);
-  }, [items, filter, q, lang]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, filter, q, lang, info]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -652,7 +701,7 @@ export const LabsPage: React.FC<{ lang: Lang; onOpenTopic: (id: string) => void;
     );
   }
 
-  const count = (f: Filter) => items.filter((it) => (f === 'all' ? true : f === '3d' ? it.is3d : it.subject === f)).length;
+  const count = (f: Filter) => items.filter((it) => match(it, f)).length;
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
@@ -660,6 +709,13 @@ export const LabsPage: React.FC<{ lang: Lang; onOpenTopic: (id: string) => void;
           <h1 className="font-serif text-[36px] leading-tight text-ink">{L('Лаборатории', 'Labs')}</h1>
           <p className="mt-1 text-[15px] text-ink-2">{L(`${items.length} симуляций и 3D-моделей. Наведи — оживёт, нажми — открой.`, `${items.length} simulations and 3D models. Hover to animate, click to open.`)}</p>
         </div>
+        {allDone > 0 && (
+          <p className="inline-flex items-center gap-1.5 text-sm text-ink-2 lg:ml-auto">
+            <Target className="w-4 h-4 text-accent" strokeWidth={2} />
+            {L('Заданий выполнено:', 'Goals reached:')} <b className="text-ink">{allDone}</b>
+            {processGoals.done > 0 && <span className="text-ink-3">{L(`· в симуляциях ${processGoals.done} из ${processGoals.total}`, `· in simulations ${processGoals.done} of ${processGoals.total}`)}</span>}
+          </p>
+        )}
         <label className="relative w-full lg:w-80">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-3" strokeWidth={1.75} />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={L('Найти: ДНК, линза, аммиак…', 'Find: DNA, lens, ammonia…')} className="w-full pl-9 pr-3 text-sm" />
@@ -679,8 +735,13 @@ export const LabsPage: React.FC<{ lang: Lang; onOpenTopic: (id: string) => void;
               onClick={() => onLaunchSimulation(b.mode)}
               className="group text-left rounded-xl overflow-hidden border border-[#1F2126] bg-[#111214] hover:-translate-y-0.5 hover:shadow-lg transition-all cursor-pointer"
             >
-              <div className="h-28 flex items-center justify-center border-b border-[#1F2126]" style={{ background: 'radial-gradient(circle at 50% 120%, #1A1F33, #111214 70%)' }}>
+              <div className="relative h-28 flex items-center justify-center border-b border-[#1F2126]" style={{ background: 'radial-gradient(circle at 50% 120%, #1A1F33, #111214 70%)' }}>
                 {b.art}
+                {goalsDone(prog, builderKey(b.mode)) > 0 && (
+                  <span className="absolute top-2 left-2 flex">
+                    <Mark done={goalsDone(prog, builderKey(b.mode))} lang={lang} />
+                  </span>
+                )}
               </div>
               <div className="p-4">
                 <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.05em]" style={{ color: b.color }}>
@@ -699,20 +760,20 @@ export const LabsPage: React.FC<{ lang: Lang; onOpenTopic: (id: string) => void;
         </div>
       </section>
       <div className="flex flex-wrap gap-2">
-        {(['all', '3d', 'physics', 'chemistry', 'biology', 'mathematics'] as Filter[]).map((f) => (
+        {(['all', 'todo', '3d', 'physics', 'chemistry', 'biology', 'mathematics', 'astronomy', 'robotics'] as Filter[]).filter((f) => f === 'all' || count(f) > 0).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
             className={`h-9 px-3.5 rounded-full text-sm border transition-colors cursor-pointer ${filter === f ? 'bg-ink text-paper border-ink' : 'bg-surface border-line text-ink-2 hover:text-ink'}`}
             style={filter === f ? { color: '#fff', background: '#16171A' } : undefined}
           >
-            {f === 'all' ? L('Все', 'All') : f === '3d' ? '3D' : SUBJECT[f][lang]} <span className="opacity-60 font-mono text-xs">{count(f)}</span>
+            {f === 'all' ? L('Все', 'All') : f === '3d' ? '3D' : f === 'todo' ? L('Есть задания', 'Goals to do') : SUBJECT[f][lang]} <span className="opacity-60 font-mono text-xs">{count(f)}</span>
           </button>
         ))}
       </div>
       <div key={filter} className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 anim-stagger">
         {shown.map((it) => (
-          <Card key={it.key} item={it} lang={lang} onOpen={() => setOpen(it)} />
+          <Card key={it.key} item={it} lang={lang} seen={!!prog.labs[it.key]} goals={info.get(it.key)!} onOpen={() => setOpen(it)} />
         ))}
       </div>
       {shown.length === 0 && <p className="text-ink-2">{L('Ничего не нашлось.', 'Nothing found.')}</p>}

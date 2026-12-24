@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -259,6 +260,14 @@ export const MomentPendulum: React.FC<MomentPendulumProps> = ({ lang }) => {
   const Tformula = 2 * Math.PI * Math.sqrt(length / g);
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_pendulum',
+        list: [
+          goal('second', ['Собери маятник с периодом 2 секунды на Земле', 'Build a pendulum with a 2-second period on Earth'], ['T = 2π√(l/g): нужна длина около метра. Такие стояли в старых часах.', 'T = 2π√(l/g): it takes about a metre. Old clocks used these.'], g === 9.8 && Math.abs(2 * Math.PI * Math.sqrt(length / g) - 2) < 0.03),
+          goal('moon', ['Получи на Луне период больше 6 секунд', 'Get a period of over 6 seconds on the Moon'], ['На Луне притяжение слабее в 6 раз. Подбери длину.', 'Gravity on the Moon is 6 times weaker. Choose the length.'], g === 1.62 && 2 * Math.PI * Math.sqrt(length / g) > 6),
+          goal('air', ['Дай колебаниям затухнуть', 'Let the swing die away'], ['Включи сопротивление воздуха: размах падает, а период почти не меняется.', 'Turn on air drag: the swing shrinks while the period hardly changes.'], air),
+        ],
+      }}
       badge={ru ? '9 класс · Физика' : 'Grade 9 · Physics'}
       formula="T = 2π√(L / g)"
       title={ru ? 'Математический маятник: период и превращения энергии' : 'A simple pendulum: the period and energy changing form'}

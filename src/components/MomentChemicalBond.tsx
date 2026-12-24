@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -257,6 +258,14 @@ export const MomentChemicalBond: React.FC<MomentChemicalBondProps> = ({ lang }) 
   const typeName = { covalent_nonpolar: ru ? 'неполярная' : 'nonpolar', covalent_polar: ru ? 'полярная' : 'polar', ionic: ru ? 'ионная' : 'ionic' }[mode];
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_chemical_bond',
+        list: [
+          goal('stretch', ['Растяни связь почти до разрыва', 'Stretch the bond almost to breaking'], ['Увеличь расстояние больше чем вдвое: энергия подходит к нулю, и атомы перестают держать друг друга.', 'More than double the distance: the energy nears zero and the atoms stop holding each other.'], held && shown.r > 2.2 * B.re),
+          goal('squeeze', ['Сожми атомы и посмотри, как растёт энергия', 'Squeeze the atoms and watch the energy rise'], ['Ближе длины связи ядра отталкиваются, и энергия быстро растёт.', 'Closer than the bond length the nuclei repel and the energy climbs fast.'], held && shown.r < 0.72 * B.re),
+          goal('ionic', ['Найди молекулу, в которой электрон перешёл к соседу целиком', 'Find the pair where the electron has moved over entirely'], ['Смотри на Δχ: чем она больше, тем сильнее смещена общая пара.', 'Look at Δχ: the larger it is, the more the shared pair is shifted.'], mode === 'ionic'),
+        ],
+      }}
       badge={ru ? '8–9 класс · Химия' : 'Grades 8–9 · Chemistry'}
       formula={ru ? 'Δχ: 0 → 0,96 → 2,23' : 'Δχ: 0 → 0.96 → 2.23'}
       title={ru ? 'Химическая связь: как атомы держатся вместе' : 'The chemical bond: how atoms hold together'}

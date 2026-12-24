@@ -116,9 +116,16 @@ export function hash(i: number, j = 0, k = 0) {
 /** smooth deterministic wander in [-1, 1] for particle jitter */
 export const wobble = (i: number, t: number, f = 1) => Math.sin(t * f * (1.3 + hash(i, 1)) + hash(i, 2) * TAU) * 0.6 + Math.sin(t * f * (2.7 + hash(i, 3)) + hash(i, 4) * TAU) * 0.4;
 
+/** a colour as one number, from "#rrggbb", "#rgb" or the "rgb(r,g,b)" that mixColor and spectrumColor return */
+function packed(c: string) {
+  if (c[0] === '#') return parseInt(c.length === 4 ? c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c.slice(1), 16);
+  const [r = 136, g = 136, b = 136] = (c.match(/[\d.]+/g) ?? []).map(Number);
+  return (Math.round(r) << 16) | (Math.round(g) << 8) | Math.round(b);
+}
+
 export function mixColor(a: string, b: string, k: number) {
-  const pa = parseInt(a.slice(1), 16);
-  const pb = parseInt(b.slice(1), 16);
+  const pa = packed(a);
+  const pb = packed(b);
   const r = Math.round(lerp((pa >> 16) & 255, (pb >> 16) & 255, k));
   const g = Math.round(lerp((pa >> 8) & 255, (pb >> 8) & 255, k));
   const bl = Math.round(lerp(pa & 255, pb & 255, k));
@@ -126,7 +133,7 @@ export function mixColor(a: string, b: string, k: number) {
 }
 
 export function alpha(hex: string, a: number) {
-  const p = parseInt(hex.slice(1), 16);
+  const p = packed(hex);
   return `rgba(${(p >> 16) & 255},${(p >> 8) & 255},${p & 255},${a})`;
 }
 
@@ -136,6 +143,15 @@ export function alpha(hex: string, a: number) {
 let fontScale = 1;
 export function setFontScale(k: number) {
   fontScale = k;
+}
+
+/** keeps a label of width `w` starting at `x` inside the stage; only where the drawing is not rotated or scaled */
+function inside(ctx: CanvasRenderingContext2D, x: number, w: number) {
+  const m = ctx.getTransform();
+  const dpr = ctx.canvas.width / 960;
+  if (m.b !== 0 || Math.abs(m.a - dpr) > 1e-3 || w > 940) return x;
+  const off = m.e / dpr;
+  return clamp(x + off, 6, 954 - w) - off;
 }
 
 export function rrect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
@@ -196,6 +212,12 @@ export function text(
   ctx.fillStyle = o.color ?? C.text;
   ctx.textAlign = o.align ?? 'center';
   ctx.textBaseline = o.baseline ?? 'middle';
+  const align = ctx.textAlign;
+  if (align === 'left' || align === 'right' || align === 'center') {
+    const w = ctx.measureText(s).width;
+    const lead = align === 'left' ? 0 : align === 'right' ? w : w / 2;
+    x = inside(ctx, x - lead, w) + lead;
+  }
   ctx.fillText(s, x, y);
 }
 
@@ -205,7 +227,7 @@ export function tag(ctx: CanvasRenderingContext2D, s: string, x: number, y: numb
   ctx.font = `500 ${size}px Inter, system-ui, sans-serif`;
   const w = ctx.measureText(s).width + 14;
   const h = size + 10;
-  const x0 = o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2;
+  const x0 = inside(ctx, o.align === 'left' ? x : o.align === 'right' ? x - w : x - w / 2, w);
   rrect(ctx, x0, y - h / 2, w, h, 6);
   ctx.fillStyle = o.bg ?? 'rgba(26,28,33,0.92)';
   ctx.fill();
@@ -218,7 +240,7 @@ export function tag(ctx: CanvasRenderingContext2D, s: string, x: number, y: numb
 
 export function arrow(ctx: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, o: { color?: string; width?: number; head?: number; dash?: number[] } = {}) {
   const color = o.color ?? C.text;
-  const head = o.head ?? 8;
+  const head = o.head ?? Math.max(8, (o.width ?? 2) * 2.8);
   const a = Math.atan2(y2 - y1, x2 - x1);
   const len = Math.hypot(x2 - x1, y2 - y1);
   if (len < 1) return;

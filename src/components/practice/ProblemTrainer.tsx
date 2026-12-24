@@ -7,6 +7,7 @@ import { Formula } from '../Formula';
 import { Marathon } from './Marathon';
 import { questionDetail, useScreenDetail } from '../../lib/pageContext';
 import { TopicDrill } from './TopicDrill';
+import { SolveDesk, SolveHelpers, useSolveHelp } from './SolveDesk';
 import { TOPICS } from '../../data/curriculum';
 import { gradeName } from '../../data/curriculum/index';
 
@@ -31,20 +32,22 @@ const Run: React.FC<{ lang: Lang; gens: ProblemGen[]; title: string; onBack: () 
   const gen = gens[seed % gens.length];
   const q = useMemo(() => problemQuestion(gen, seed), [gen, seed]);
   useScreenDetail('question-problem', `Расчётная задача «${gen.title.ru}», ${gradeName(gen.grade, 'ru')}.\n${questionDetail(q, answer)}`);
+  const help = useSolveHelp(q);
   const choose = (k: number) => {
-    if (answer !== null) return;
+    if (answer !== null || help.hidden.includes(k)) return;
     setAnswer(k);
     const ok = k === q.correct;
     progress.recordProblem(gen.id, ok);
     if (!ok) progress.recordMistakes([q]);
-    setStats((s) => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1, streak: ok ? s.streak + 1 : 0 }));
+    setStats((s) => ({ ok: s.ok + (ok ? 1 : 0), total: s.total + 1, streak: ok ? s.streak + (help.halved ? 0 : 1) : 0 }));
   };
-  const next = () => {
+  const next = (same = false) => {
     setAnswer(null);
-    setSeed((s) => s + 1 + Math.floor(Math.random() * 97));
+    // a step of gens.length keeps the kind of problem and changes its numbers
+    setSeed((s) => s + (same ? gens.length * (1 + Math.floor(Math.random() * 97)) : 1 + Math.floor(Math.random() * 97)));
   };
   return (
-    <div className="flex flex-col gap-4 max-w-3xl">
+    <SolveDesk lang={lang} q={q} solved={answer !== null} gen={gen}>
       <Button variant="ghost" className="self-start text-sm" onPress={() => onBack()}>
         <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
         {L('Все задачи', 'All problems')}
@@ -69,15 +72,16 @@ const Run: React.FC<{ lang: Lang; gens: ProblemGen[]; title: string; onBack: () 
       </div>
       <div className="bg-surface border border-line rounded-xl p-5 flex flex-col gap-4">
         <p className="font-serif text-xl leading-snug text-ink">{q.prompt[lang]}</p>
+        <SolveHelpers lang={lang} help={help} answered={answer !== null} />
         <div className="grid sm:grid-cols-2 gap-2">
           {q.options.map((o, k) => {
             const state = answer === null ? 'idle' : k === q.correct ? 'right' : k === answer ? 'wrong' : 'dim';
             return (
               <button
                 key={k}
-                disabled={answer !== null}
+                disabled={answer !== null || help.hidden.includes(k)}
                 onClick={() => choose(k)}
-                className={`text-left px-4 py-3 rounded-xl border font-mono text-[15px] transition-colors ${
+                className={`text-left px-4 py-3 rounded-xl border font-mono text-[15px] transition-colors ${answer === null && help.hidden.includes(k) ? 'opacity-25 line-through pointer-events-none ' : ''}${
                   state === 'idle'
                     ? 'bg-surface border-line hover:border-accent hover:bg-accent-soft cursor-pointer text-ink'
                     : state === 'right'
@@ -101,14 +105,21 @@ const Run: React.FC<{ lang: Lang; gens: ProblemGen[]; title: string; onBack: () 
               </p>
               {q.explain && <p className="mt-1 text-ink-2">{q.explain[lang]}</p>}
             </div>
-            <Button className="self-end text-sm font-medium" onPress={() => next()}>
-              {L('Следующая задача', 'Next problem')}
-              <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
-            </Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              {gens.length > 1 && (
+                <Button variant="outline" className="text-sm" onPress={() => next(true)}>
+                  {L('Ещё одну такую же', 'Another like this')}
+                </Button>
+              )}
+              <Button className="text-sm font-medium" onPress={() => next()}>
+                {L('Следующая задача', 'Next problem')}
+                <ArrowRight className="w-4 h-4" strokeWidth={1.75} />
+              </Button>
+            </div>
           </>
         )}
       </div>
-    </div>
+    </SolveDesk>
   );
 };
 

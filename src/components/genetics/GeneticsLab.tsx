@@ -3,6 +3,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Dices, GitBranch } from 'lucide-react';
 import { cross, fmtGen, gametes, Genotype, key, Mode, MODES, Phenotype, ratios, sample, simplify } from './genetics';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 
@@ -149,6 +151,7 @@ export const GeneticsLab: React.FC<{ lang: Lang }> = ({ lang }) => {
     );
   };
 
+  useScreenDetail('lab', `Генетика: «${m.title.ru}», поколение ${genName(gen)}. Родители ${fmtGen(m, parents[0])} и ${fmtGen(m, parents[1])}. Расщепление по генотипу ${genRatio.join(':')}, по фенотипу ${phenRatio.join(':')} (${r.phen.map((x) => x.p.name.ru).join(', ')}).`);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -288,6 +291,16 @@ export const GeneticsLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-genetics"
+        list={[
+            goal('three', ['Получи расщепление 3 : 1 по фенотипу', 'Get a 3 : 1 phenotype ratio'], ['Скрести двух гетерозигот Aa.', 'Cross two heterozygotes Aa.'], modeId === 'mono' && phenRatio.join(':') === '3:1'),
+            goal('test', ['Проведи анализирующее скрещивание с итогом 1 : 1', 'Do a test cross that gives 1 : 1'], ['Скрести гетерозиготу с рецессивной гомозиготой aa.', 'Cross a heterozygote with the recessive homozygote aa.'], modeId === 'mono' && phenRatio.join(':') === '1:1'),
+            goal('pink', ['Получи потомство только с розовыми цветками', 'Get offspring with pink flowers only'], ['Неполное доминирование: скрести красные цветы с белыми.', 'Incomplete dominance: cross red flowers with white ones.'], modeId === 'incomplete' && r.phen.length === 1 && r.phen[0].p.key === 'P'),
+            goal('many', ['Вырасти не меньше 100 потомков и сравни с расчётом', 'Grow at least 100 offspring and compare with theory'], ['Чем больше выборка, тем ближе доли к теории.', 'The larger the sample, the closer the shares are to theory.'], !!sim && sim.n >= 100),
+        ]}
+      />
     </div>
   );
 };

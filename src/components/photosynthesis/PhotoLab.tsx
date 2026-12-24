@@ -6,6 +6,7 @@ import { COLOR_HEX, Conditions, factors, illuminance, LightColor, limiting, MAX_
 import { Formula } from '../Formula';
 import { progress } from '../../lib/progress';
 import { useScreenDetail } from '../../lib/pageContext';
+import { goal, Missions } from '../lab/Missions';
 
 type Lang = 'ru' | 'en';
 type Axis = 'd' | 'co2' | 't';
@@ -342,6 +343,16 @@ export const PhotoLab: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-photosynthesis"
+        list={[
+            goal('co2', ['Сделай так, чтобы фотосинтезу не хватало именно CO₂', 'Make CO₂ the limiting factor'], ['Дай много света и убавь соду.', 'Give plenty of light and cut the baking soda.'], lim === 'co2'),
+            goal('temp', ['Останови фотосинтез жарой', 'Stop photosynthesis with heat'], ['Выше 40 °C ферменты теряют форму.', 'Above 40 °C the enzymes lose their shape.'], c.t >= 40 && r < 0.2),
+            goal('best', ['Подбери лучшие условия, когда ничего не мешает', 'Find the best conditions, with nothing holding it back'], ['Нужны близкая лампа, достаточно соды и 25–32 °C.', 'You need a close lamp, enough baking soda and 25–32 °C.'], lim === null),
+            goal('rows', ['Проведи 4 измерения и посмотри на график', 'Take 4 measurements and look at the graph'], ['Меняй только один фактор за раз.', 'Change only one factor at a time.'], rows.length >= 4),
+        ]}
+      />
     </div>
   );
 };

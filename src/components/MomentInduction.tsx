@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -285,6 +286,13 @@ export const MomentInduction: React.FC<MomentInductionProps> = ({ lang }) => {
   const ru = lang === 'ru';
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_induction',
+        list: [
+          goal('turns', ['Возьми катушку с наибольшим числом витков', 'Take the coil with the most turns'], ['ЭДС пропорциональна числу витков.', 'The EMF is proportional to the number of turns.'], turns === 8),
+          goal('still', ['Оставь магнит внутри катушки и получи нулевой ток', 'Leave the magnet inside the coil and get no current'], ['Ток создаёт не само поле, а его изменение. Останови магнит в середине.', 'It is not the field but its change that drives current. Stop the magnet in the middle.'], !auto && Math.abs(shown.x - CX) < 25 && Math.abs(shown.emf) < 0.02),
+        ],
+      }}
       badge={ru ? '9–11 класс · Физика' : 'Grades 9–11 · Physics'}
       formula="ℰ = −N · ΔΦ / Δt"
       title={ru ? 'Электромагнитная индукция: ток рождается только при движении' : 'Electromagnetic induction: current appears only while things move'}

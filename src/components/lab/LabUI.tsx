@@ -26,7 +26,7 @@ export const Slider: React.FC<{
       <span className="text-ink">{label}</span>
       <span className="font-mono text-ink">{format(value)}</span>
     </span>
-    <RangeSlider value={value} onChange={(v) => onChange(v)} min={min} max={max} step={step} className="mt-2" />
+    <RangeSlider value={value} onChange={(v) => onChange(v)} min={min} max={max} step={step} aria-label={label} className="mt-2" />
   </label>
 );
 

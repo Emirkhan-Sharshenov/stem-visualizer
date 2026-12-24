@@ -9,6 +9,8 @@ import type { PartInfo, ThreeStage } from '../../lib/three/ThreeStage';
 import { Body, len, orbitAround, Sim, V3 } from './gravity';
 import { EARTH_MU, EARTH_R, SCENES, SpaceScene } from './scenes';
 import { progress } from '../../lib/progress';
+import { goal, Missions } from '../lab/Missions';
+import { useScreenDetail } from '../../lib/pageContext';
 
 type Lang = 'ru' | 'en';
 const TRAIL = 900;
@@ -402,6 +404,7 @@ export const Space3D: React.FC<{ lang: Lang }> = ({ lang }) => {
   };
   const orbitKind = (o: NonNullable<typeof orb>) => (!o.bound ? L('улетает навсегда (гипербола)', 'escaping for good (hyperbola)') : o.e < 0.05 ? L('почти круговая', 'nearly circular') : L(`эллипс, e = ${fmt(o.e)}`, `ellipse, e = ${fmt(o.e)}`));
 
+  useScreenDetail('lab', `Космическая песочница: сцена «${scene.title.ru}». Тел: ${sim.current.bodies.length}.${sel && orb ? ` Выбрано тело «${sel.name}»: орбита вокруг «${orb.center.name}», эксцентриситет ${orb.e.toFixed(1)}, ${orb.bound ? 'связано притяжением' : 'улетает навсегда'}.` : ''}`);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
@@ -586,6 +589,16 @@ export const Space3D: React.FC<{ lang: Lang }> = ({ lang }) => {
           </div>
         </div>
       </div>
+      <Missions
+        lang={lang}
+        lab="sandbox-space3d"
+        list={[
+            goal('orbit', ['Выведи спутник на почти круговую орбиту Земли', 'Put a satellite into a nearly circular orbit'], ['Первая космическая скорость на высоте 200 км — около 7,8 км/с.', 'The first cosmic velocity at 200 km is about 7.8 km/s.'], scene.launch === true && !!orb?.bound && orb.e < 0.05),
+            goal('ellipse', ['Запусти спутник по вытянутой орбите', 'Launch a satellite into a stretched orbit'], ['Скорость между 8 и 11 км/с даёт эллипс. Чем она больше, тем дальше апогей.', 'A speed between 8 and 11 km/s gives an ellipse. The faster it is, the farther the apogee.'], scene.launch === true && !!orb?.bound && orb.e > 0.35 && launchV > 8),
+            goal('escape', ['Отправь аппарат прочь от Земли навсегда', 'Send a craft away from Earth for good'], ['Вторая космическая скорость — около 11,2 км/с у поверхности и 11,0 км/с на высоте 200 км.', 'The escape speed is about 11.2 km/s at the surface and 11.0 km/s at 200 km.'], scene.launch === true && !!orb && !orb.bound),
+            goal('year', ['Найди в Солнечной системе планету, год которой длиннее 10 земных', 'Find a planet in the Solar System whose year is longer than 10 Earth years'], ['Третий закон Кеплера: чем дальше от Солнца, тем длиннее год. Выбери планету в списке.', 'Kepler’s third law: the farther from the Sun, the longer the year. Pick a planet in the list.'], sceneId === 'solar' && !!orb && orb.period > 10 && Number.isFinite(orb.period)),
+        ]}
+      />
     </div>
   );
 };

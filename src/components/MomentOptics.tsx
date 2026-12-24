@@ -1,4 +1,5 @@
 import { RangeSlider } from './ui/RangeSlider';
+import { goal } from './lab/Missions';
 import { SimShell } from './ui/SimShell';
 import { Button } from '@heroui/react';
 import React, { useEffect, useRef, useState } from 'react';
@@ -252,6 +253,14 @@ export const MomentOptics: React.FC<MomentOpticsProps> = ({ lang }) => {
   const ru = lang === 'ru';
   return (
     <SimShell
+      missions={{
+        lab: 'c:moment_optics',
+        list: [
+          goal('tir', ['Добейся полного внутреннего отражения', 'Achieve total internal reflection'], ['Луч должен идти из плотной среды и падать под большим углом. Так свет держится в оптоволокне.', 'The ray has to leave the denser medium at a large angle. That is how light stays inside optical fibre.'], mode === 'refract' && shown.tir),
+          goal('straight', ['Проведи луч через границу без преломления', 'Send a ray through the boundary without bending'], ['Направь его вдоль перпендикуляра.', 'Send it along the normal.'], mode === 'refract' && angle === 0),
+          goal('diamond', ['Замени воду алмазом', 'Replace the water with diamond'], ['Показатель преломления алмаза — 2,42.', 'Diamond’s refractive index is 2.42.'], mode === 'refract' && n2 >= 2.4),
+        ],
+      }}
       badge={ru ? '8–11 класс · Физика' : 'Grades 8–11 · Physics'}
       formula={mode === 'mirror' ? 'α = γ' : 'n₁ sin α = n₂ sin β'}
       title={ru ? 'Лучи света: отражение, преломление и дисперсия' : 'Light rays: reflection, refraction and dispersion'}
